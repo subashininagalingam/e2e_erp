@@ -44,6 +44,10 @@ h3 { font-size: .98rem; font-weight: 650; }
 .sidebar { position: fixed; inset: 0 auto 0 0; width: 252px; background: var(--sidebar); color: var(--sidebar-ink); overflow: hidden; z-index: 1030; transition: transform .2s; display: flex; flex-direction: column; }
 .sidebar .brand { flex: 0 0 auto; padding: 18px 20px 14px; border-bottom: 1px solid #262b35; }
 .sidebar .brand b { display: block; color: #fff; font-size: 1.05rem; letter-spacing: .01em; }
+/* the "2" in the sidebar wordmark spins (as on the Errors2Experts website): one clockwise turn, a short pause, one anticlockwise turn, then rest (5s loop, timed from the site) */
+.sidebar .brand .brand-two { display: inline-block; transform-origin: 50% 58%; animation: e2e-two-spin 5s ease-in-out infinite; }
+@keyframes e2e-two-spin { 0%, 4% { transform: rotate(0); } 22%, 36% { transform: rotate(360deg); } 56%, 100% { transform: rotate(0); } }  /* timed from the website: 5s loop = clockwise turn (0.2-1.1s), pause, anticlockwise turn (1.8-2.8s), rest */
+@media (prefers-reduced-motion: reduce) { .sidebar .brand .brand-two { animation: none; } }
 .sidebar .brand small { color: #7d8696; font-size: .72rem; }
 .sidebar nav { padding: 10px 10px 24px; flex: 1 1 auto; min-height: 0; overflow-y: auto; }
 .nav-section { font-size: .66rem; text-transform: uppercase; letter-spacing: .09em; color: #6b7384; padding: 14px 12px 6px; }

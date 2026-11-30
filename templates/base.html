@@ -14,7 +14,7 @@
 <body>
 {% if user.is_authenticated %}
 <aside class="sidebar" id="sidebar" aria-label="Main navigation">
-  <div class="brand"><b><span style="color:#D02828">Errors</span><span style="color:#F0C030">2</span><span style="color:#289830">Experts</span></b><small>IT Training &amp; IT Services · ERP</small></div>
+  <div class="brand"><b><span style="color:#D02828">Errors</span><span class="brand-two" style="color:#F0C030">2</span><span style="color:#289830">Experts</span></b><small>IT Training &amp; IT Services · ERP</small></div>
   <nav>
     {% for section, items in nav_sections.items %}
       <div class="nav-section">{{ section }}</div>

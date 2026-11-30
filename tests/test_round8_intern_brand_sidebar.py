@@ -67,6 +67,7 @@ class BrandTests(ERPTestCase):
         r = self.client.get("/")
         self.assertContains(r, 'color:#D02828">Errors</span>')
         self.assertContains(r, "e2e.sidebar.scroll")
+        self.assertContains(r, 'class="brand-two"')
 
 
 class SidebarStyleTests(ERPTestCase):
@@ -74,6 +75,7 @@ class SidebarStyleTests(ERPTestCase):
         css = open("static/css/app.css", encoding="utf-8").read()
         self.assertIn(".sidebar nav::-webkit-scrollbar-thumb", css)
         self.assertIn("scrollbar-width: thin", css)
+        self.assertIn("@keyframes e2e-two-spin", css)
         self.assertIn(".sidebar nav { padding: 10px 10px 24px; flex: 1 1 auto; min-height: 0; overflow-y: auto; }", css)
 
 
