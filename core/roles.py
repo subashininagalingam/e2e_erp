@@ -71,6 +71,12 @@ LEAD_MANAGERS = (FOUNDER, MANAGER)  # upload sheets, assign to a BDE Lead or dir
 LEAD_ROLES = (FOUNDER, MANAGER, BDE_HEAD, BDE, INTERN, EMPLOYEE, MARKETING_LEAD, DME, MKT_INTERN)  # marketing roles may log campaign leads (they only see their own)
 # Roles a Manager may create (a Manager can never create Founder/Manager accounts).
 MANAGER_CAN_CREATE = tuple(code for code, _ in CHOICES if code not in (FOUNDER, MANAGER))
+# Roles that may open Users and create accounts. The Founder's accounts are active at once; Manager / HR accounts wait for the Founder's approval.
+USER_CREATORS = (FOUNDER, MANAGER, HR)
+USER_CREATORS_NEEDING_APPROVAL = (MANAGER,)  # HR accounts are active at once (remove HR from here to be the Founder-approved flow again)
+USER_CREATORS_LIMITED = (MANAGER, HR)  # may not create / grant the Founder or Manager role
+USER_EDITORS = (FOUNDER, HR)  # may open a user, edit it and send a password reset. HR cannot touch Founder / Manager / HR accounts, its own account or accounts awaiting approval.
+USER_PROTECTED_FROM_HR = (FOUNDER, MANAGER, HR)
 
 # Roles that may create (and edit / submit / cancel their own draft) admissions. The Founder role is the 'Founder / Super Administrator'.
 ADMISSION_CREATORS = (BDE, FOUNDER, MANAGER)

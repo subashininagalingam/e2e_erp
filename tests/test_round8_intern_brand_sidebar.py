@@ -75,3 +75,84 @@ class SidebarStyleTests(ERPTestCase):
         self.assertIn(".sidebar nav::-webkit-scrollbar-thumb", css)
         self.assertIn("scrollbar-width: thin", css)
         self.assertIn(".sidebar nav { padding: 10px 10px 24px; flex: 1 1 auto; min-height: 0; overflow-y: auto; }", css)
+
+
+class HRUserCreateTests(ERPTestCase):
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.hr = User.objects.create_user("hr_u", "hr_u@example.com", PASSWORD, role=R.HR)
+
+    def _post(self, username, role):
+        return self.client.post("/accounts/users/new/", {
+            "username": username, "first_name": "A", "last_name": "B", "email": f"{username}@example.com", "role": role, "phone": "9876500002",
+            "date_of_birth": "1998-03-02", "designation": "X", "joining_date": "2025-01-10", "reports_to": str(self.founder.pk), "track_attendance": "on",
+            "password1": "Str0ng#Passw0rd!", "password2": "Str0ng#Passw0rd!"})
+
+    def test_hr_can_open_users_and_create_form(self):
+        self.login(self.hr)
+        self.assertEqual(self.client.get("/accounts/users/").status_code, 200)
+        self.assertEqual(self.client.get("/accounts/users/new/").status_code, 200)
+        self.assertContains(self.client.get("/"), "/accounts/users/")
+
+    def test_hr_created_account_is_active_at_once_and_can_log_in(self):
+        self.login(self.hr)
+        self.assertEqual(self._post("newdev", R.DEVELOPER).status_code, 302)
+        u = User.objects.get(username="newdev")
+        self.assertEqual(u.approval_status, User.APPROVED)
+        self.assertTrue(u.is_active)
+        self.assertEqual(u.created_by_id, self.hr.pk)
+        self.assertEqual(u.role, R.DEVELOPER)
+        self.assertContains(self.client.get("/accounts/users/"), "newdev")
+
+    def test_manager_created_account_still_waits_for_founder(self):
+        self.login(self.manager)
+        self._post("mgrdev", R.DEVELOPER)
+        u = User.objects.get(username="mgrdev")
+        self.assertEqual(u.approval_status, User.PENDING)
+        self.assertFalse(u.is_active)
+
+    def test_hr_cannot_create_founder_or_manager_or_approve(self):
+        self.login(self.hr)
+        for role in (R.FOUNDER, R.MANAGER):
+            self._post("bad" + role.lower(), role)
+            self.assertFalse(User.objects.filter(username="bad" + role.lower()).exists())
+        self.assertEqual(self.client.get("/accounts/users/pending/").status_code, 403)
+
+
+class HRUserPagesTests(ERPTestCase):
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.hr = User.objects.create_user("hr_p", "hr_p@example.com", PASSWORD, role=R.HR)
+        cls.dev = User.objects.create_user("dev_p", "dev_p@example.com", PASSWORD, role=R.DEVELOPER)
+
+    def test_hr_sees_all_users_and_opens_an_ordinary_one(self):
+        self.login(self.hr)
+        r = self.client.get("/accounts/users/")
+        self.assertContains(r, "dev_p")
+        self.assertContains(r, "bde1")
+        self.assertContains(r, f"/accounts/users/{self.dev.pk}/")
+        self.assertNotContains(r, f'href="/accounts/users/{self.founder.pk}/"')
+        self.assertEqual(self.client.get(f"/accounts/users/{self.dev.pk}/").status_code, 200)
+
+    def test_hr_can_edit_but_not_delete_and_not_protected_accounts(self):
+        self.login(self.hr)
+        page = self.client.get(f"/accounts/users/{self.dev.pk}/")
+        self.assertNotContains(page, "/delete/")
+        for other in (self.founder, self.manager, self.hr):
+            self.assertEqual(self.client.get(f"/accounts/users/{other.pk}/").status_code, 403, other.role)
+        self.assertEqual(self.client.post(f"/accounts/users/{self.dev.pk}/delete/").status_code, 403)
+
+    def test_hr_cannot_make_someone_founder_or_manager(self):
+        self.login(self.hr)
+        r = self.client.post(f"/accounts/users/{self.dev.pk}/", {"first_name": "D", "last_name": "P", "email": "dev_p@example.com", "role": R.MANAGER, "is_active": "on",
+                                                                   "track_attendance": "on"})
+        self.dev.refresh_from_db()
+        self.assertEqual(self.dev.role, R.DEVELOPER)
+
+    def test_hr_cannot_open_a_pending_account(self):
+        self.dev.approval_status = User.PENDING
+        self.dev.save()
+        self.login(self.hr)
+        self.assertEqual(self.client.get(f"/accounts/users/{self.dev.pk}/").status_code, 403)

@@ -92,7 +92,7 @@ NAV = [
     ("My Learning", "Validation Results", "learning:my_validations", "clipboard-check", (R.STUDENT,)),
     ("My Learning", "My Projects", "learning:project_list", "folder-check", (R.STUDENT,)),
     ("My Learning", "Leave & Permission", "learning:leave_list", "calendar2-x", (R.STUDENT,)),
-    ("Administration", "Users", "accounts:user_list", "people", (R.FOUNDER, R.MANAGER)),
+    ("Administration", "Users", "accounts:user_list", "people", R.USER_CREATORS),
     ("Administration", "Pending Approvals", "accounts:user_pending", "hourglass-split", (R.FOUNDER,)),
     ("Administration", "Change Approvals", "core:changes", "shield-check", (R.FOUNDER, R.MANAGER)),
     ("Administration", "Teams", "accounts:team_list", "diagram-3", (R.FOUNDER,)),

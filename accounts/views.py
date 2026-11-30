@@ -2,6 +2,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import LoginView, PasswordChangeView
 from django.core.cache import cache
+from django.core.exceptions import PermissionDenied
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
 from django.db import transaction
@@ -51,15 +52,29 @@ class RateLimitedLoginView(LoginView):
 
 
 # ------------------------------------------------------------------ users
-@role_required(R.FOUNDER, R.MANAGER)
+def hr_may_edit(editor, target):
+    """Founder may edit anyone; HR may edit ordinary, approved staff / student accounts only."""
+    if editor.role == R.FOUNDER:
+        return True
+    return editor.role == R.HR and target.pk != editor.pk and target.role not in R.USER_PROTECTED_FROM_HR and target.approval_status == User.APPROVED
+
+
+def _editable_target(request, pk):
+    user = get_object_or_404(User, pk=pk)
+    if not hr_may_edit(request.user, user):
+        raise PermissionDenied
+    return user
+
+
+@role_required(*R.USER_CREATORS)
 def user_list(request):
     qs = User.objects.select_related("team", "reports_to").order_by("role", "first_name", "username")
-    if request.user.role == R.MANAGER:  # a Manager sees only the accounts they created
+    if request.user.role == R.MANAGER:  # a Manager sees only the accounts they created; Founder and HR see everyone
         qs = qs.filter(created_by=request.user)
     founder = request.user.role == R.FOUNDER
 
     def row(u):
-        name = cell(str(u), f"/accounts/users/{u.pk}/") if founder else cell(str(u))
+        name = cell(str(u), f"/accounts/users/{u.pk}/") if hr_may_edit(request.user, u) else cell(str(u))
         status = {User.PENDING: ("Awaiting Founder", "FOUNDER_PENDING"), User.REJECTED: ("Rejected", "REJECTED")}.get(
             u.approval_status, ("Active", "ACTIVE") if u.is_active else ("Disabled", "CANCELLED"))
         return [name, cell(u.username), cell(" + ".join(u.role_names())), cell(str(u.reports_to) if u.reports_to else "-"), cell(u.email),
@@ -69,10 +84,10 @@ def user_list(request):
     if founder:
         acts.append(action("Pending approvals", "/accounts/users/pending/", "btn-outline-secondary", "hourglass-split"))
     return render_table(request, title="Users & Roles", columns=["Name", "Username", "Role", "Reports to", "Email", "Status", "Last login"], qs=qs, row=row, actions=acts,
-                        subtitle="" if founder else "Accounts you create stay inactive until the Founder approves them.")
+                        subtitle="" if founder or request.user.role == R.HR else "Accounts you create stay inactive until the Founder approves them.")
 
 
-@role_required(R.FOUNDER, R.MANAGER)
+@role_required(*R.USER_CREATORS)
 def user_create(request):
     initial = {}
     sid = request.GET.get("student")
@@ -89,18 +104,18 @@ def user_create(request):
         user = form.save()
         log_audit("USER_CREATED", request=request, obj=user, new={"username": user.username, "role": user.role, "approval": user.approval_status})
         if user.approval_status == User.PENDING:
-            record_approval("user", user, request.user, "MANAGER", "SUBMIT", "", User.PENDING, label=f"{user.username} ({user.get_role_display()})")
+            record_approval("user", user, request.user, request.user.role, "SUBMIT", "", User.PENDING, label=f"{user.username} ({user.get_role_display()})")
             for addr in user_emails(R.FOUNDER):
                 queue_email(to=addr, subject=f"Approval needed: new account '{user.username}'", heading="A new user account needs your approval",
-                            lines=[f"{request.user} (Manager) created the account '{user.username}' with the role {user.get_role_display()}.",
+                            lines=[f"{request.user} ({request.user.get_role_display()}) created the account '{user.username}' with the role {user.get_role_display()}.",
                                    "The account cannot log in until you approve it."],
                             action_url=site_url("/accounts/users/pending/"), action_label="Review pending accounts", email_type="USER_APPROVAL")
             messages.success(request, f"{user.username} was created and sent to the Founder for approval. It cannot log in until approved.")
         else:
             messages.success(request, f"User {user.username} created with role {user.get_role_display()}.")
         return redirect("accounts:user_list")
-    note = ("As a Manager, every account you create needs the Founder's approval before it can log in."
-            if request.user.role == R.MANAGER else "Users must change the password you set here at their first login.")
+    note = (f"As {request.user.get_role_display()}, every account you create needs the Founder's approval before it can log in."
+            if request.user.role in R.USER_CREATORS_NEEDING_APPROVAL else "Users must change the password you set here at their first login.")
     return form_page(request, form, title="New user", submit="Create user", breadcrumbs=[("Users", "/accounts/users/")], cancel_url="/accounts/users/", help_text=note)
 
 
@@ -151,11 +166,11 @@ def user_reject(request, pk):
     return redirect("accounts:user_pending")
 
 
-@role_required(R.FOUNDER)
+@role_required(*R.USER_EDITORS)
 def user_edit(request, pk):
-    user = get_object_or_404(User, pk=pk)
+    user = _editable_target(request, pk)
     before = {"role": user.role, "is_active": user.is_active, "team": user.team_id, "email": user.email}
-    form = UserEditForm(request.POST or None, instance=user)
+    form = UserEditForm(request.POST or None, instance=user, editor=request.user)
     if request.method == "POST" and form.is_valid():
         new_role, active = form.cleaned_data["role"], form.cleaned_data["is_active"]
         if user.pk == request.user.pk and (new_role != R.FOUNDER or not active):
@@ -176,13 +191,13 @@ def user_edit(request, pk):
             messages.success(request, "User updated.")
             return redirect("accounts:user_list")
     return form_page(request, form, title=f"Edit {user}", breadcrumbs=[("Users", "/accounts/users/")], cancel_url="/accounts/users/",
-                     template="accounts/user_edit.html", extra={"target_user": user})
+                     template="accounts/user_edit.html", extra={"target_user": user, "can_delete": request.user.role == R.FOUNDER})
 
 
-@role_required(R.FOUNDER)
+@role_required(*R.USER_EDITORS)
 @require_POST
 def user_reset_password(request, pk):
-    user = get_object_or_404(User, pk=pk)
+    user = _editable_target(request, pk)
     form = LoggedPasswordResetForm({"email": user.email})
     if user.email and form.is_valid():
         form.save(request=request)

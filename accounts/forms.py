@@ -31,8 +31,8 @@ def clean_also_roles(form, d, creator=None):
     extra.discard(primary)
     if primary == R.STUDENT and extra:
         form.add_error("also_roles", "A student account cannot have staff roles.")
-    if creator is not None and creator.role == R.MANAGER and extra - set(R.MANAGER_CAN_CREATE):
-        form.add_error("also_roles", "Managers cannot give the Founder or Manager role.")
+    if creator is not None and creator.role in R.USER_CREATORS_LIMITED and extra - set(R.MANAGER_CAN_CREATE):
+        form.add_error("also_roles", "Only the Founder can give the Founder or Manager role.")
     d["also_roles"] = sorted(extra)
 
 
@@ -90,13 +90,13 @@ class UserCreateForm(BootstrapFormMixin, forms.ModelForm):
         self.fields["team"].required = False
         self.fields["reports_to"].queryset = reports_to_queryset()
         self.fields["student"].queryset = Student.objects.filter(user__isnull=True)
-        if creator is not None and creator.role == R.MANAGER:
+        if creator is not None and creator.role in R.USER_CREATORS_LIMITED:
             self.fields["role"].choices = [c for c in R.CHOICES if c[0] in R.MANAGER_CAN_CREATE]
 
     def clean_role(self):
         role = self.cleaned_data["role"]
-        if self.creator is not None and self.creator.role == R.MANAGER and role not in R.MANAGER_CAN_CREATE:
-            raise forms.ValidationError("Managers cannot create Founder or Manager accounts.")
+        if self.creator is not None and self.creator.role in R.USER_CREATORS_LIMITED and role not in R.MANAGER_CAN_CREATE:
+            raise forms.ValidationError("Only the Founder can create Founder or Manager accounts.")
         return role
 
     def clean(self):
@@ -130,7 +130,7 @@ class UserCreateForm(BootstrapFormMixin, forms.ModelForm):
             user.track_attendance = False
         if self.creator is not None:
             user.created_by = self.creator
-            if self.creator.role == R.FOUNDER:
+            if self.creator.role not in R.USER_CREATORS_NEEDING_APPROVAL:
                 user.approval_status, user.is_active = User.APPROVED, True
                 user.approved_by, user.approved_at = self.creator, timezone.now()
             else:  # Manager: the account exists but cannot log in until the Founder approves it.
@@ -154,12 +154,15 @@ class UserEditForm(BootstrapFormMixin, forms.ModelForm):
         labels = {"employee_code": "Employee ID", "date_of_birth": "Date of birth"}
         widgets = {"joining_date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"), "date_of_birth": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"), "shift_start": forms.TimeInput(attrs={"type": "time"}, format="%H:%M"), "shift_end": forms.TimeInput(attrs={"type": "time"}, format="%H:%M")}
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, editor=None, **kwargs):
         super().__init__(*args, **kwargs)
+        self.editor = editor
         for n in ("employment_status", "work_mode"):
             self.fields[n].required = False
         self.fields["email"].required = True
         self.fields["team"].required = False
+        if editor is not None and editor.role == R.HR:  # HR can never hand out the Founder / Manager role
+            self.fields["role"].choices = [c for c in R.CHOICES if c[0] in R.MANAGER_CAN_CREATE]
         qs = reports_to_queryset()
         if self.instance.pk:
             qs = qs.exclude(pk=self.instance.pk)
@@ -169,7 +172,9 @@ class UserEditForm(BootstrapFormMixin, forms.ModelForm):
     def clean(self):
         d = super().clean()
         clean_shift(self, d)
-        clean_also_roles(self, d)
+        clean_also_roles(self, d, creator=self.editor)
+        if self.editor is not None and self.editor.role == R.HR and d.get("role") not in R.MANAGER_CAN_CREATE:
+            self.add_error("role", "Only the Founder can give the Founder or Manager role.")
         if self.instance.pk and self.instance.role != R.STUDENT:  # editing an old account must not be blocked by missing new fields, so only validate what is filled
             if d.get("date_of_birth") and d["date_of_birth"] >= timezone.localdate():
                 self.add_error("date_of_birth", "Date of birth must be in the past.")

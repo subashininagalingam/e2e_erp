@@ -72,7 +72,7 @@ def batch_detail(request, pk):
     syl = services.syllabus_status(batch)
     add_form = AddStudentForm(batch=batch) if request.user.role in BATCH_EDITORS else None
     return render(request, "learning/batch_detail.html", {"batch": batch, "members": members, "syl": syl, "add_form": add_form, "title": batch.name, "breadcrumbs": [("Batches", "/learn/batches/")],
-                                                         "can_edit": request.user.role in BATCH_EDITORS, "can_make_login": request.user.role in (R.FOUNDER, R.MANAGER),
+                                                         "can_edit": request.user.role in BATCH_EDITORS, "can_make_login": request.user.role in R.USER_CREATORS,
                                                          "statuses": TopicProgress.STATUSES, "today": today(), "class_logs": batch.class_logs.all()[:8], "log_form": ClassLogForm()})
 
 
