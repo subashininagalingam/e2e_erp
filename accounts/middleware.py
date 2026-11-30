@@ -39,18 +39,17 @@ class ActiveRoleMiddleware:
         return self.get_response(request)
 
 
-TASK_ONLY_PREFIXES = ("/tasks/", "/notifications/", "/accounts/", "/static/", "/media/", "/theme/")
+TEAM_TASKS_PREFIX = "/tasks/team/"
 
 
 class TaskOnlyMiddleware:
-    """Task-only roles (Task Intern) may use My Tasks and the task pages only; every other page redirects to My Tasks."""
+    """Roles in R.NO_TEAM_TASKS (Technical Intern) see only their own tasks: the Team Tasks page redirects to My Tasks."""
 
     def __init__(self, get_response):
         self.get_response = get_response
 
     def __call__(self, request):
         user = getattr(request, "user", None)
-        if user is not None and user.is_authenticated and user.role in R.TASK_ONLY \
-                and not request.path.startswith(TASK_ONLY_PREFIXES) and not request.path.startswith("/admin/login"):
+        if user is not None and user.is_authenticated and user.role in R.NO_TEAM_TASKS and request.path.startswith(TEAM_TASKS_PREFIX):
             return redirect("taskboard:mine")
         return self.get_response(request)

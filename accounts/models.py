@@ -186,8 +186,6 @@ class User(AbstractUser):
     def save(self, *args, **kwargs):
         if getattr(self, "_primary_role", None):  # a session-level "active role" must never be written to the database
             self.role = self._primary_role
-        if self.role in R.TASK_ONLY:
-            self.track_attendance = False
         if not self.employee_code and self.role in R.STAFF:
             from core.models import Sequence  # lazy: core.models is loaded after accounts
 

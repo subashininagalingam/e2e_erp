@@ -242,5 +242,5 @@ from learning.dashboards import student_context, trainer_context  # noqa: E402
 
 DISPATCH = {R.FOUNDER: founder_context, R.MANAGER: manager_context, R.BDE_HEAD: head_context, R.BDE: bde_context, R.FINANCE: finance_context, R.TECH_ADMIN: tech_context,
             R.HR: hr_context, R.STUDENT: student_context,
-            **{role: employee_context for role in (R.TECH_LEAD, R.TECH_TEAM_LEAD, R.TEAM_LEAD, R.DEVELOPER, R.INTERN, R.TASK_INTERN, R.EMPLOYEE, R.TEST_LEAD, R.TESTER, R.OFFICE_ADMIN, R.MARKETING_LEAD, R.DME, R.MKT_INTERN)},
+            **{role: employee_context for role in (R.TECH_LEAD, R.TECH_TEAM_LEAD, R.TEAM_LEAD, R.DEVELOPER, R.INTERN, R.TECH_INTERN, R.EMPLOYEE, R.TEST_LEAD, R.TESTER, R.OFFICE_ADMIN, R.MARKETING_LEAD, R.DME, R.MKT_INTERN)},
             R.TRAINER: trainer_context, R.TRAINER_LEAD: trainer_context}

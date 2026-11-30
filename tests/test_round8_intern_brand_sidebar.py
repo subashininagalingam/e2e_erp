@@ -1,4 +1,4 @@
-"""Round 8: Task Intern role (My Tasks only), tri-colour Errors2Experts wordmark, sidebar scroll persistence."""
+"""Round 8: Technical Intern role (My Tasks only), tri-colour Errors2Experts wordmark, sidebar scroll persistence."""
 from accounts.models import User
 from core import roles as R
 from core.branding import brand_html, brand_rl
@@ -7,51 +7,49 @@ from taskboard.models import Task
 from .base import PASSWORD, ERPTestCase
 
 
-class TaskInternTests(ERPTestCase):
+class TechInternTests(ERPTestCase):
     @classmethod
     def setUpTestData(cls):
         super().setUpTestData()
-        cls.ti = User.objects.create_user("ti1", "ti1@example.com", PASSWORD, role=R.TASK_INTERN)
+        cls.ti = User.objects.create_user("ti1", "ti1@example.com", PASSWORD, role=R.TECH_INTERN)
 
-    def test_role_exists_and_is_task_only(self):
-        self.assertEqual(dict(R.CHOICES)[R.TASK_INTERN], "Task Intern")
-        self.assertIn(R.TASK_INTERN, R.STAFF)
-        self.assertNotIn(R.TASK_INTERN, R.WORKFORCE)
-        self.assertFalse(self.ti.track_attendance)
+    def test_role_exists_and_is_staff_without_team_tasks(self):
+        self.assertEqual(dict(R.CHOICES)[R.TECH_INTERN], "Technical Intern")
+        self.assertIn(R.TECH_INTERN, R.STAFF)
+        self.assertNotIn(R.TECH_INTERN, R.TEAM_TASK_VIEWERS)
 
-    def test_attendance_never_tracked(self):
-        self.ti.track_attendance = True
-        self.ti.save()
-        self.ti.refresh_from_db()
-        self.assertFalse(self.ti.track_attendance)
-
-    def test_my_tasks_works_and_menu_has_only_tasks(self):
+    def test_menu_has_my_tasks_and_other_pages_but_not_team_tasks(self):
         self.login(self.ti)
-        r = self.client.get("/tasks/")
+        r = self.client.get("/")
         self.assertEqual(r.status_code, 200)
-        self.assertContains(r, "/tasks/")
-        for url in ("/hr/me/", "/hr/requests/", "/hr/my-payslips/", "/meetings/", "/admissions/"):
-            self.assertNotContains(r, f'href="{url}"')
+        self.assertContains(r, 'href="/tasks/"')
+        self.assertContains(r, 'href="/hr/me/"')
+        self.assertNotContains(r, 'href="/tasks/team/"')
 
-    def test_other_pages_redirect_to_my_tasks(self):
+    def test_other_pages_work(self):
         self.login(self.ti)
-        for url in ("/", "/hr/me/", "/hr/requests/", "/admissions/", "/invoices/"):
-            r = self.client.get(url)
-            self.assertEqual(r.status_code, 302, url)
-            self.assertEqual(r["Location"], "/tasks/", url)
+        for url in ("/hr/me/", "/hr/requests/", "/tasks/"):
+            self.assertEqual(self.client.get(url).status_code, 200, url)
 
-    def test_leads_and_founder_can_allocate_a_task(self):
+    def test_team_tasks_redirects_to_my_tasks(self):
+        self.login(self.ti)
+        r = self.client.get("/tasks/team/")
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(r["Location"], "/tasks/")
+
+    def test_others_still_see_team_tasks(self):
+        self.login(self.founder)
+        self.assertEqual(self.client.get("/tasks/team/").status_code, 200)
+
+    def test_founder_can_allocate_and_intern_sees_task(self):
         self.login(self.founder)
         r = self.client.post("/tasks/new/", {"title": "Intern job", "description": "", "assigned_to": str(self.ti.pk), "priority": "MEDIUM"})
         self.assertEqual(r.status_code, 302)
         self.assertTrue(Task.objects.filter(title="Intern job", assigned_to=self.ti).exists())
-        for lead in R.LEAD_TASK_TARGETS.values():
-            self.assertIn(R.TASK_INTERN, lead)
-
-    def test_intern_sees_their_task(self):
-        Task.objects.create(title="Mine", assigned_to=self.ti, assigned_by=self.founder)
+        for targets in R.LEAD_TASK_TARGETS.values():
+            self.assertIn(R.TECH_INTERN, targets)
         self.login(self.ti)
-        self.assertContains(self.client.get("/tasks/"), "Mine")
+        self.assertContains(self.client.get("/tasks/"), "Intern job")
 
 
 class BrandTests(ERPTestCase):

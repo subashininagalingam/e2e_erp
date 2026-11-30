@@ -7,7 +7,7 @@ TECH_TEAM_LEAD = "TECH_TEAM_LEAD"
 TEAM_LEAD = "TEAM_LEAD"
 DEVELOPER = "DEVELOPER"
 INTERN = "INTERN"
-TASK_INTERN = "TASK_INTERN"
+TECH_INTERN = "TECH_INTERN"
 EMPLOYEE = "EMPLOYEE"
 BDE_HEAD = "BDE_HEAD"  # shown as "BDE Lead"
 BDE = "BDE"
@@ -32,7 +32,7 @@ CHOICES = [
     (TEAM_LEAD, "Team Lead"),
     (DEVELOPER, "Developer"),
     (INTERN, "Intern"),
-    (TASK_INTERN, "Task Intern"),
+    (TECH_INTERN, "Technical Intern"),
     (EMPLOYEE, "Employee"),
     (BDE_HEAD, "BDE Lead"),
     (BDE, "BDE Employee"),
@@ -54,8 +54,8 @@ FINANCIAL_VIEWERS = (FOUNDER, FINANCE)
 
 # Everyone who works for the organisation (all roles except STUDENT). They all get attendance, requests and tasks.
 STAFF = tuple(code for code, _ in CHOICES if code != STUDENT)
-TASK_ONLY = (TASK_INTERN,)  # roles that only see My Tasks / task pages
-WORKFORCE = tuple(c for c in STAFF if c not in TASK_ONLY)  # staff with the full My Work menu (attendance, leave, payslips...)
+NO_TEAM_TASKS = (TECH_INTERN,)  # roles that see only their own tasks (no Team Tasks page)
+TEAM_TASK_VIEWERS = tuple(c for c in STAFF if c not in NO_TEAM_TASKS)
 # Roles that may monitor every employee's attendance / see the employee directory.
 HR_VIEWERS = (FOUNDER, MANAGER, HR)
 # Roles that may edit HR records (salary, holidays, HR settings, manual attendance corrections).
@@ -90,13 +90,13 @@ TEAM_LEAD_ROLES = (TEAM_LEAD, TECH_LEAD, TECH_TEAM_LEAD, TEST_LEAD, TRAINER_LEAD
 # Task allocation: every lead role can allocate to people who report to them (directly or indirectly), to members of a team they head,
 # and to the roles listed here (their own line of work).
 LEAD_TASK_TARGETS = {
-    TEAM_LEAD: (DME, MKT_INTERN, TASK_INTERN),
-    TECH_LEAD: (DEVELOPER, INTERN, EMPLOYEE, TASK_INTERN),
-    TECH_TEAM_LEAD: (DEVELOPER, INTERN, EMPLOYEE, TASK_INTERN),
-    TEST_LEAD: (TESTER, TASK_INTERN),
-    TRAINER_LEAD: (TRAINER, TASK_INTERN),
-    BDE_HEAD: (BDE, INTERN, EMPLOYEE, TASK_INTERN),
-    MARKETING_LEAD: (MARKETING_LEAD, DME, MKT_INTERN, TEAM_LEAD, TASK_INTERN),
+    TEAM_LEAD: (DME, MKT_INTERN, TECH_INTERN),
+    TECH_LEAD: (DEVELOPER, INTERN, EMPLOYEE, TECH_INTERN),
+    TECH_TEAM_LEAD: (DEVELOPER, INTERN, EMPLOYEE, TECH_INTERN),
+    TEST_LEAD: (TESTER, TECH_INTERN),
+    TRAINER_LEAD: (TRAINER, TECH_INTERN),
+    BDE_HEAD: (BDE, INTERN, EMPLOYEE, TECH_INTERN),
+    MARKETING_LEAD: (MARKETING_LEAD, DME, MKT_INTERN, TEAM_LEAD, TECH_INTERN),
 }
 REPORT_VIEWERS = (FOUNDER, MANAGER, HR) + TEAM_LEAD_ROLES  # may open the weekly / monthly team performance report (data is scoped per role)
 MEETING_CREATORS = (FOUNDER, MANAGER, HR) + TEAM_LEAD_ROLES  # may create / edit / cancel meetings (others only see meetings they are invited to)

@@ -3,7 +3,7 @@ from django.urls import reverse
 from . import roles as R
 from .models import OrganizationSettings
 
-ALL = tuple(code for code, _ in R.CHOICES if code not in R.TASK_ONLY)
+ALL = tuple(code for code, _ in R.CHOICES)
 
 # (section, label, url name, icon, roles)
 NAV = [
@@ -28,18 +28,18 @@ NAV = [
     ("Sales", "Sales Performance", "targets:performance", "graph-up-arrow", (R.FOUNDER, R.MANAGER, R.BDE_HEAD, R.BDE)),
     ("Reports", "Reports", "reports:index", "bar-chart-line", (R.FOUNDER, R.MANAGER, R.FINANCE, R.BDE_HEAD)),
     ("Reports", "Monthly Archives", "core:archives", "archive", (R.FOUNDER, R.FINANCE)),
-    ("My Work", "My Attendance", "hr:me", "fingerprint", R.WORKFORCE),
-    ("My Work", "My Requests", "hr:requests", "send", R.WORKFORCE),
-    ("My Work", "Approvals", "hr:approvals", "check2-square", R.WORKFORCE),
-    ("My Work", "On Duty", "hr:onduty", "briefcase", R.WORKFORCE),
-    ("My Work", "On-duty Approvals", "hr:onduty_approvals", "check2-circle", R.WORKFORCE),
-    ("My Work", "Lunch History", "hr:lunch_history", "cup-hot", R.WORKFORCE),
-    ("My Work", "Team Availability", "hr:team_status", "people", R.WORKFORCE),
-    ("My Work", "Meetings", "meetings:calendar", "calendar-event", R.WORKFORCE),
+    ("My Work", "My Attendance", "hr:me", "fingerprint", R.STAFF),
+    ("My Work", "My Requests", "hr:requests", "send", R.STAFF),
+    ("My Work", "Approvals", "hr:approvals", "check2-square", R.STAFF),
+    ("My Work", "On Duty", "hr:onduty", "briefcase", R.STAFF),
+    ("My Work", "On-duty Approvals", "hr:onduty_approvals", "check2-circle", R.STAFF),
+    ("My Work", "Lunch History", "hr:lunch_history", "cup-hot", R.STAFF),
+    ("My Work", "Team Availability", "hr:team_status", "people", R.STAFF),
+    ("My Work", "Meetings", "meetings:calendar", "calendar-event", R.STAFF),
     ("My Work", "Team Report", "hr:team_report", "clipboard-data", R.REPORT_VIEWERS),
     ("My Work", "My Tasks", "taskboard:mine", "list-task", R.STAFF),
-    ("My Work", "Team Tasks", "taskboard:team", "kanban", R.WORKFORCE),
-    ("My Work", "My Payslips", "hr:my_payslips", "wallet2", R.WORKFORCE),
+    ("My Work", "Team Tasks", "taskboard:team", "kanban", R.TEAM_TASK_VIEWERS),
+    ("My Work", "My Payslips", "hr:my_payslips", "wallet2", R.STAFF),
     ("HR", "HR Dashboard", "hr:dashboard", "people", R.HR_VIEWERS),
     ("HR", "Attendance Monitor", "hr:attendance", "calendar-check", R.HR_VIEWERS),
     ("HR", "Employees", "hr:employees", "person-badge", R.HR_VIEWERS),
