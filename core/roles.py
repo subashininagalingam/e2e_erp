@@ -1,0 +1,106 @@
+"""Role constants shared by every app (kept dependency-free to avoid circular imports)."""
+FOUNDER = "FOUNDER"
+MANAGER = "MANAGER"
+HR = "HR"
+TECH_LEAD = "TECH_LEAD"
+TECH_TEAM_LEAD = "TECH_TEAM_LEAD"
+TEAM_LEAD = "TEAM_LEAD"
+DEVELOPER = "DEVELOPER"
+INTERN = "INTERN"
+TASK_INTERN = "TASK_INTERN"
+EMPLOYEE = "EMPLOYEE"
+BDE_HEAD = "BDE_HEAD"  # shown as "BDE Lead"
+BDE = "BDE"
+TEST_LEAD = "TEST_LEAD"
+TESTER = "TESTER"
+TRAINER_LEAD = "TRAINER_LEAD"
+TRAINER = "TRAINER"
+OFFICE_ADMIN = "OFFICE_ADMIN"
+MARKETING_LEAD = "MARKETING_LEAD"
+DME = "DME"
+MKT_INTERN = "MKT_INTERN"
+FINANCE = "FINANCE"
+TECH_ADMIN = "TECH_ADMIN"
+STUDENT = "STUDENT"
+
+CHOICES = [
+    (FOUNDER, "Founder / Super Administrator"),
+    (MANAGER, "Manager"),
+    (HR, "HR"),
+    (TECH_LEAD, "Technical Lead"),
+    (TECH_TEAM_LEAD, "Technical Team Lead"),
+    (TEAM_LEAD, "Team Lead"),
+    (DEVELOPER, "Developer"),
+    (INTERN, "Intern"),
+    (TASK_INTERN, "Task Intern"),
+    (EMPLOYEE, "Employee"),
+    (BDE_HEAD, "BDE Lead"),
+    (BDE, "BDE Employee"),
+    (TEST_LEAD, "Testing Team Lead"),
+    (TESTER, "Testing Team"),
+    (TRAINER_LEAD, "Technical Trainers Lead"),
+    (TRAINER, "Technical Trainer"),
+    (OFFICE_ADMIN, "Office Administrative"),
+    (MARKETING_LEAD, "Marketing Team Lead"),
+    (DME, "Digital Marketing Executive"),
+    (MKT_INTERN, "Digital Marketing Intern"),
+    (FINANCE, "Finance / Accounts Executive"),
+    (TECH_ADMIN, "Technical Administrator"),
+    (STUDENT, "Student"),
+]
+
+# Roles that may see organisation-wide financial data.
+FINANCIAL_VIEWERS = (FOUNDER, FINANCE)
+
+# Everyone who works for the organisation (all roles except STUDENT). They all get attendance, requests and tasks.
+STAFF = tuple(code for code, _ in CHOICES if code != STUDENT)
+TASK_ONLY = (TASK_INTERN,)  # roles that only see My Tasks / task pages
+WORKFORCE = tuple(c for c in STAFF if c not in TASK_ONLY)  # staff with the full My Work menu (attendance, leave, payslips...)
+# Roles that may monitor every employee's attendance / see the employee directory.
+HR_VIEWERS = (FOUNDER, MANAGER, HR)
+# Roles that may edit HR records (salary, holidays, HR settings, manual attendance corrections).
+HR_EDITORS = (FOUNDER, HR)
+# Roles that may read salary data (employees always see their own payslips).
+PAYROLL_VIEWERS = (FOUNDER, HR, FINANCE)
+# Roles that may run batches / student attendance / syllabus tracking.
+LEARNING_STAFF = (FOUNDER, MANAGER, HR, TRAINER_LEAD, TRAINER)
+LEARNING_EDITORS = (FOUNDER, MANAGER, HR, TRAINER_LEAD)  # create/edit batches, add students
+TRAINER_ROLES = (TRAINER_LEAD, TRAINER)
+# The sales / lead-management line. Leads can be assigned to any BDE-team member (BDE, interns, employees).
+LEAD_MANAGERS = (FOUNDER, MANAGER)  # upload sheets, assign to a BDE Lead or directly to anyone
+LEAD_ROLES = (FOUNDER, MANAGER, BDE_HEAD, BDE, INTERN, EMPLOYEE, MARKETING_LEAD, DME, MKT_INTERN)  # marketing roles may log campaign leads (they only see their own)
+# Roles a Manager may create (a Manager can never create Founder/Manager accounts).
+MANAGER_CAN_CREATE = tuple(code for code, _ in CHOICES if code not in (FOUNDER, MANAGER))
+
+# Roles that may create (and edit / submit / cancel their own draft) admissions. The Founder role is the 'Founder / Super Administrator'.
+ADMISSION_CREATORS = (BDE, FOUNDER, MANAGER)
+# Roles that may open the Courses & Fees list (only Founder / Manager can change courses; everyone else is view-only).
+COURSE_VIEWERS = (FOUNDER, MANAGER, FINANCE, BDE_HEAD, HR)
+
+# ---- Marketing module ----------------------------------------------------------------------------------------------------------------------
+MARKETING_ROLES = (MARKETING_LEAD, DME, MKT_INTERN)
+MARKETING_VIEWERS = (FOUNDER, MANAGER, MARKETING_LEAD, TEAM_LEAD, DME, MKT_INTERN)  # may open the Marketing section (data is scoped per role)
+MARKETING_CREATORS = (MARKETING_LEAD, TEAM_LEAD, DME, MKT_INTERN)  # may author content (Manager/Founder only approve)
+MARKETING_PUBLISHERS = (FOUNDER, MANAGER, MARKETING_LEAD, TEAM_LEAD, DME)  # may schedule / record publishing of FULLY APPROVED content; interns never
+MARKETING_PLANNERS = (FOUNDER, MANAGER, MARKETING_LEAD)  # strategy, campaigns, settings, reports
+MARKETING_EVALUATORS = (MARKETING_LEAD, TEAM_LEAD, MANAGER, FOUNDER)  # may evaluate interns
+
+# ---- Round 5: team reports, meetings, recordings, students ------------------------------------------------------------------------------------
+TEAM_LEAD_ROLES = (TEAM_LEAD, TECH_LEAD, TECH_TEAM_LEAD, TEST_LEAD, TRAINER_LEAD, MARKETING_LEAD, BDE_HEAD)  # lead their own teammates
+# Task allocation: every lead role can allocate to people who report to them (directly or indirectly), to members of a team they head,
+# and to the roles listed here (their own line of work).
+LEAD_TASK_TARGETS = {
+    TEAM_LEAD: (DME, MKT_INTERN, TASK_INTERN),
+    TECH_LEAD: (DEVELOPER, INTERN, EMPLOYEE, TASK_INTERN),
+    TECH_TEAM_LEAD: (DEVELOPER, INTERN, EMPLOYEE, TASK_INTERN),
+    TEST_LEAD: (TESTER, TASK_INTERN),
+    TRAINER_LEAD: (TRAINER, TASK_INTERN),
+    BDE_HEAD: (BDE, INTERN, EMPLOYEE, TASK_INTERN),
+    MARKETING_LEAD: (MARKETING_LEAD, DME, MKT_INTERN, TEAM_LEAD, TASK_INTERN),
+}
+REPORT_VIEWERS = (FOUNDER, MANAGER, HR) + TEAM_LEAD_ROLES  # may open the weekly / monthly team performance report (data is scoped per role)
+MEETING_CREATORS = (FOUNDER, MANAGER, HR) + TEAM_LEAD_ROLES  # may create / edit / cancel meetings (others only see meetings they are invited to)
+MEETING_VIEWERS_ALL = (FOUNDER, MANAGER, HR)  # see every meeting in the organisation
+RECORDING_UPLOADERS = (BDE_HEAD, BDE, INTERN, EMPLOYEE)  # call-recording uploaders (the BDE line)
+RECORDING_MONITORS = (FOUNDER, MANAGER, BDE_HEAD)  # listen / download (BDE Lead: own team only)
+RECORDING_ADMINS = (FOUNDER, MANAGER)  # retention settings, archives, deletion log

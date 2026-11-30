@@ -1,0 +1,16 @@
+from django.urls import path
+
+from . import views
+
+app_name = "taskboard"
+urlpatterns = [
+    path("", views.my_tasks, name="mine"),
+    path("team/", views.team_tasks, name="team"),
+    path("new/", views.task_new, name="new"),
+    path("<int:pk>/", views.task_detail, name="detail"),
+    path("<int:pk>/progress/", views.task_progress, name="progress"),
+    path("<int:pk>/review/", views.task_review, name="review"),
+    path("<int:pk>/attach/", views.task_attach, name="attach"),
+    path("<int:pk>/extend/", views.task_extend, name="extend"),
+    path("files/<int:pk>/", views.attachment, name="file"),
+]

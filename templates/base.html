@@ -1,0 +1,101 @@
+{% load static erp %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>{% block title %}{{ title|default:"Dashboard" }}{% endblock %} · {{ org.org_name|default:"Errors2Experts ERP" }}</title>
+  <link href="{% static 'vendor/bootstrap/bootstrap.min.css' %}" rel="stylesheet">
+  <link href="{% static 'vendor/bootstrap-icons/bootstrap-icons.min.css' %}" rel="stylesheet">
+  <link href="{% static 'vendor/aos/aos.css' %}" rel="stylesheet">
+  <link href="{% static 'css/app.css' %}" rel="stylesheet">
+  {% block head %}{% endblock %}
+</head>
+<body>
+{% if user.is_authenticated %}
+<aside class="sidebar" id="sidebar" aria-label="Main navigation">
+  <div class="brand"><b><span style="color:#D02828">Errors</span><span style="color:#F0C030">2</span><span style="color:#289830">Experts</span></b><small>IT Training &amp; IT Services · ERP</small></div>
+  <nav>
+    {% for section, items in nav_sections.items %}
+      <div class="nav-section">{{ section }}</div>
+      {% for it in items %}
+        <a class="nav-link-e2e {% if it.active %}active{% endif %}" href="{{ it.url }}"><i class="bi bi-{{ it.icon }}"></i><span>{{ it.label }}</span></a>
+      {% endfor %}
+    {% endfor %}
+  </nav>
+</aside>
+<script>
+(function(){var sb=document.querySelector("#sidebar nav");if(!sb)return;var K="e2e.sidebar.scroll";
+ try{var v=sessionStorage.getItem(K);if(v!==null)sb.scrollTop=parseInt(v,10)||0;}catch(e){}
+ var a=sb.querySelector("a.active");
+ if(a){var r=a.getBoundingClientRect(),s=sb.getBoundingClientRect();
+   if(r.top<s.top+60||r.bottom>s.bottom-20)sb.scrollTop+=(r.top-s.top)-sb.clientHeight/2;}
+ function save(){try{sessionStorage.setItem(K,sb.scrollTop)}catch(e){}}
+ sb.addEventListener("scroll",save,{passive:true});window.addEventListener("pagehide",save);
+})();
+</script>
+<div class="main">
+  <header class="topbar">
+    <button class="btn btn-sm btn-outline-secondary d-lg-none" id="sidebarToggle" aria-label="Toggle navigation"><i class="bi bi-list"></i></button>
+    <div class="crumbs">
+      <a href="{% url 'core:home' %}"><i class="bi bi-house"></i></a>
+      {% for label, url in breadcrumbs %} / <a href="{{ url }}">{{ label }}</a>{% endfor %}
+      {% if title and title != "Dashboard" %} / <span class="text-dark">{{ title }}</span>{% endif %}
+    </div>
+    {% if att %}
+    <div class="att-widget st-{{ att.state }}" title="Today's attendance">
+      {% if att.on_lunch %}
+      <i class="bi bi-cup-hot"></i><span class="att-clock lunch" data-lunch-clock data-since="{{ att.lunch_since_iso }}" data-limit="{{ att.lunch_limit_seconds }}">--:--</span>
+      {% else %}
+      <i class="bi bi-stopwatch"></i><span class="att-clock" data-att-clock data-base="{{ att.base_seconds }}" data-since="{{ att.live_since_iso }}">0h 00m</span>
+      {% endif %}
+      {% include "hr/_clock_buttons.html" with s=att %}
+    </div>
+    {% endif %}
+    <div class="dropdown">
+      <button class="btn btn-sm btn-light border position-relative bell-btn" data-bs-toggle="dropdown" aria-label="Notifications"><i class="bi bi-bell"></i>{% if unread_count %}<span class="bell-dot">{% if unread_count > 9 %}9+{% else %}{{ unread_count }}{% endif %}</span>{% endif %}</button>
+      <div class="dropdown-menu dropdown-menu-end p-0 notif-menu">
+        <div class="d-flex justify-content-between align-items-center px-3 py-2 border-bottom"><b>Notifications</b><a class="small" href="{% url 'core:notifications' %}">See all</a></div>
+        {% for n in recent_notifications %}<a class="dropdown-item notif-item" href="{% url 'core:notification_open' n.pk %}"><div class="fw-semibold small">{{ n.title }}</div><div class="small text-muted text-wrap">{{ n.message|truncatechars:90 }}</div><div class="text-muted" style="font-size:.68rem">{{ n.created_at|timesince }} ago</div></a>
+        {% empty %}<div class="px-3 py-3 small text-muted">You are all caught up.</div>{% endfor %}
+      </div>
+    </div>
+    {% if user.extra_roles %}<form method="post" action="{% url 'accounts:switch_role' %}" class="d-inline-flex align-items-center gap-1" title="You hold more than one role - choose the one you are working in">{% csrf_token %}
+      <i class="bi bi-person-badge"></i><select class="form-select form-select-sm role-switch" name="role" onchange="this.form.submit()">{% for code, label in role_options %}<option value="{{ code }}" {% if code == user.role %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></form>
+    {% else %}<span class="role-pill">{{ user.get_role_display }}</span>{% endif %}
+    <div class="dropdown">
+      <button class="btn btn-sm btn-light border dropdown-toggle" data-bs-toggle="dropdown"><i class="bi bi-person-circle"></i> {{ user.get_short_name|default:user.username }}</button>
+      <ul class="dropdown-menu dropdown-menu-end">
+        <li><a class="dropdown-item" href="{% url 'accounts:profile' %}"><i class="bi bi-person"></i> Profile settings</a></li>
+        <li><a class="dropdown-item" href="{% url 'accounts:password_change' %}"><i class="bi bi-key"></i> Change password</a></li>
+        <li><hr class="dropdown-divider"></li>
+        <li><form method="post" action="{% url 'accounts:logout' %}" data-no-loading>{% csrf_token %}<button class="dropdown-item text-danger" type="submit"><i class="bi bi-box-arrow-right"></i> Sign out</button></form></li>
+      </ul>
+    </div>
+  </header>
+  <main class="content">
+    {% if birthdays_today %}<div class="alert alert-success d-flex align-items-center gap-2 py-2" role="status"><i class="bi bi-cake2 fs-5"></i><div><b>Wish Happy Birthday Today!</b> {{ birthdays_today|join:", " }}</div></div>{% endif %}
+    {% if att.on_lunch %}<div id="lunch-alert" class="alert alert-warning d-none" role="alert" data-url="{% url 'hr:lunch_status' %}"></div>{% endif %}
+    {% block content %}{% endblock %}
+  </main>
+  <div class="footer-note">{{ org.org_name|brand }} · Internal system - confidential. Authorised use only; all actions are logged.</div>
+</div>
+{% else %}
+  <main class="content">{% block public %}{% endblock %}</main>
+{% endif %}
+
+<div class="toast-container position-fixed top-0 end-0 p-3" style="z-index:2000">
+  {% for m in messages %}
+  <div class="toast align-items-center border-0 text-bg-{% if m.tags == 'error' %}danger{% elif m.tags == 'debug' %}secondary{% else %}{{ m.tags|default:'info' }}{% endif %}" role="alert" aria-live="assertive">
+    <div class="d-flex"><div class="toast-body">{{ m }}</div><button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button></div>
+  </div>
+  {% endfor %}
+</div>
+
+<script src="{% static 'vendor/bootstrap/bootstrap.bundle.min.js' %}"></script>
+<script src="{% static 'vendor/aos/aos.js' %}"></script>
+<script src="{% static 'vendor/chartjs/chart.umd.min.js' %}"></script>
+<script src="{% static 'js/app.js' %}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

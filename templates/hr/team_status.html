@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head"><div><h1>Team availability</h1><p class="text-muted">{% if org_wide %}Everyone in the organisation.{% else %}You, your reporting line and your team.{% endif %} Available, Busy, In meeting, On leave, On duty, Work from home or Offline - leave, meetings and attendance update it automatically.</p></div></div>
+<div class="card mb-3" data-aos="fade-up"><div class="card-body-e2e">
+  <form method="post" action="{% url 'hr:presence_set' %}" class="row g-2 align-items-end">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+    <div class="col-md-3"><label class="form-label small">My status</label><select class="form-select" name="status">{% for code, label in statuses %}<option value="{{ code }}" {% if code == mine.status %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+    <div class="col-md-6"><label class="form-label small">Note (optional)</label><input class="form-control" name="note" maxlength="100" value="{{ mine.note }}" placeholder="e.g. In a client call until 3 PM"></div>
+    <div class="col-md-3"><button class="btn btn-primary" type="submit">Update</button></div></form></div></div>
+<div class="d-flex flex-wrap gap-2 mb-3">{% for code, n in counts.items %}<a class="badge bg-light text-dark border fs-6 text-decoration-none" href="?status={{ code }}"><span class="pres-dot pres-{{ code }}"></span> {{ code|title }} {{ n }}</a>{% endfor %}</div>
+<form method="get" class="card filter-bar"><div class="row g-2 align-items-end"><div class="col-md-5"><input class="form-control" name="q" value="{{ q }}" placeholder="Search name or employee ID"></div>
+  <div class="col-md-3"><select class="form-select" name="status"><option value="">All statuses</option>{% for code, label in labels.items %}<option value="{{ code }}" {% if code == want %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+  <div class="col-auto d-flex gap-2"><button class="btn btn-primary" type="submit">Filter</button><a class="btn btn-outline-secondary" href="?">Reset</a></div></div></form>
+<div class="card table-card" data-aos="fade-up">{% if rows %}<div class="table-responsive"><table class="table align-middle mb-0"><thead><tr><th>Person</th><th>Availability</th><th>Note</th><th>Checked in</th></tr></thead><tbody>
+  {% for r in rows %}<tr><td>{{ r.user }}<div class="small text-muted">{{ r.user.get_role_display }}{% if r.user.reports_to %} · reports to {{ r.user.reports_to }}{% endif %}</div></td>
+    <td><span class="pres-dot pres-{{ r.code }}"></span> {{ r.label }}</td><td class="small">{{ r.note|default:"-" }}{% if r.duty_note %}<div class="text-muted">{{ r.duty_note }}</div>{% endif %}</td>
+    <td class="small">{% if r.since %}{{ r.since|time:"H:i" }}{% else %}-{% endif %}</td></tr>{% endfor %}
+</tbody></table></div>{% else %}<div class="empty-state"><i class="bi bi-people"></i>No one matches.</div>{% endif %}</div>
+{% endblock %}
