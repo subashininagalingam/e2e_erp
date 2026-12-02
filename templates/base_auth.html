@@ -1,7 +1,7 @@
 {% load static %}<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow">
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#14171d"><link rel="manifest" href="{% static 'pwa/manifest.json' %}"><link rel="apple-touch-icon" href="{% static 'pwa/icon-180.png' %}"><meta name="robots" content="noindex,nofollow">
   <title>{% block title %}Sign in{% endblock %} · {{ org.org_name|default:"Errors2Experts ERP" }}</title>
   <link href="{% static 'vendor/bootstrap/bootstrap.min.css' %}" rel="stylesheet">
   <link href="{% static 'vendor/bootstrap-icons/bootstrap-icons.min.css' %}" rel="stylesheet">
@@ -23,7 +23,8 @@
     </div>
     <small style="color:#6b7384">Internal system for authorised staff only. Activity is logged.</small>
   </section>
-  <section class="auth-panel"><div class="auth-card">{% block body %}{% endblock %}</div></section>
+  <section class="auth-panel"><div class="auth-card">
+    <div class="auth-mobile-brand"><b><span style="color:#D02828">Errors</span><span style="color:#F0C030">2</span><span style="color:#289830">Experts</span></b><small>IT Training &amp; IT Services · ERP</small></div>{% block body %}{% endblock %}</div></section>
 </div>
 <script src="{% static 'vendor/bootstrap/bootstrap.bundle.min.js' %}"></script>
 <script src="{% static 'js/app.js' %}"></script>

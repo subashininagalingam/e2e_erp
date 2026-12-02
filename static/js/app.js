@@ -1,11 +1,39 @@
 (function () {
   "use strict";
-  // Sidebar toggle (mobile)
-  var toggle = document.getElementById("sidebarToggle"), sidebar = document.getElementById("sidebar");
-  if (toggle && sidebar) {
-    toggle.addEventListener("click", function () { sidebar.classList.toggle("open"); });
-    document.addEventListener("click", function (e) { if (sidebar.classList.contains("open") && !sidebar.contains(e.target) && e.target !== toggle && !toggle.contains(e.target)) sidebar.classList.remove("open"); });
+  // Mobile drawer: hamburger / bottom "Menu" tab open it; backdrop, close button, Esc, swipe-left or choosing a page close it.
+  var sidebar = document.getElementById("sidebar"), body = document.body;
+  function drawer(open) { if (!sidebar) return; sidebar.classList.toggle("open", open); body.classList.toggle("drawer-open", open); }
+  if (sidebar) {
+    ["sidebarToggle", "bottomMenu"].forEach(function (id) { var b = document.getElementById(id); if (b) b.addEventListener("click", function () { drawer(!sidebar.classList.contains("open")); }); });
+    ["drawerBackdrop", "drawerClose"].forEach(function (id) { var b = document.getElementById(id); if (b) b.addEventListener("click", function () { drawer(false); }); });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape") drawer(false); });
+    window.addEventListener("resize", function () { if (window.innerWidth >= 992) drawer(false); });
+    window.addEventListener("pageshow", function () { drawer(false); });
+    var sx = null;
+    sidebar.addEventListener("touchstart", function (e) { sx = e.touches[0].clientX; }, { passive: true });
+    sidebar.addEventListener("touchend", function (e) { if (sx !== null && sx - e.changedTouches[0].clientX > 70) drawer(false); sx = null; }, { passive: true });
   }
+  // Phones: every simple data table becomes one card per row (the column title is shown beside each value).
+  // Skipped: tables marked .no-stack, tables with merged header cells, and wide matrices (more than 9 columns) - those scroll sideways.
+  window.e2eStackTables = function (root) {
+    (root || document).querySelectorAll("table.table:not(.no-stack):not(.table-stack)").forEach(function (t) {
+      var hr = t.tHead && t.tHead.rows.length === 1 ? t.tHead.rows[0] : null;
+      if (!hr || hr.cells.length > 9 || t.querySelector("th[colspan], th[rowspan], .cal-cell") || t.style.minWidth || t.style.tableLayout) return;
+      var labels = Array.prototype.map.call(hr.cells, function (th) { return th.textContent.replace(/\s+/g, " ").trim(); });
+      Array.prototype.forEach.call(t.tBodies, function (tb) {
+        Array.prototype.forEach.call(tb.rows, function (tr) {
+          Array.prototype.forEach.call(tr.cells, function (td, i) {
+            if (td.colSpan > 1) { td.classList.add("stack-span"); return; }
+            td.setAttribute("data-label", labels[i] || "");
+            if (!labels[i] && td.querySelector(".btn, form, button")) td.classList.add("stack-actions");
+          });
+        });
+      });
+      t.classList.add("table-stack");
+      if (t.parentElement && t.parentElement.classList.contains("table-responsive")) t.parentElement.classList.add("stackable");
+    });
+  };
+  window.e2eStackTables();
   // Toast notifications for Django messages
   document.querySelectorAll(".toast").forEach(function (el) { new bootstrap.Toast(el, { delay: el.classList.contains("text-bg-danger") ? 9000 : 5000 }).show(); });
   // Confirmation dialog for destructive / irreversible actions: <form data-confirm="Are you sure?">

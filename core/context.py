@@ -102,6 +102,10 @@ NAV = [
 ]
 
 
+MOBILE_TAB_CANDIDATES = (  # (url name, label, bootstrap icon)
+    ("core:home", "Home", "house-door"), ("taskboard:mine", "Tasks", "list-task"), ("hr:me", "Attendance", "fingerprint"),
+    ("hr:requests", "Requests", "send"), ("admissions:list", "Admissions", "mortarboard"), ("core:notifications", "Alerts", "bell"),
+)
 NO_PREFIX_MATCH = {"core:home", "hr:dashboard", "taskboard:mine", "leads:dashboard", "marketing:dashboard"}  # their URL is a prefix of sibling pages
 
 
@@ -129,17 +133,24 @@ def erp_context(request):
     user = getattr(request, "user", None)
     if user is None or not user.is_authenticated:
         return {"org": OrganizationSettings.load()}
-    sections = {}
+    sections, by_name = {}, {}
     for section, label, name, icon, allowed in NAV:
         if user.role in allowed:
             url = reverse(name)
             active = request.path == url or (url != "/" and request.path.startswith(url) and name not in NO_PREFIX_MATCH)
-            sections.setdefault(section, []).append({"label": label, "url": url, "icon": icon, "active": active})
+            item = {"label": label, "url": url, "icon": icon, "active": active}
+            sections.setdefault(section, []).append(item)
+            by_name[name] = item
+    # Bottom tab bar on phones: the first four of these that this role may open (the fifth tab is always "Menu").
+    tabs = []
+    for name, label, icon in MOBILE_TAB_CANDIDATES:
+        if name in by_name and len(tabs) < 4:
+            tabs.append({"label": label, "url": by_name[name]["url"], "icon": icon, "active": by_name[name]["active"]})
     from .models import Notification
 
     unread_qs = Notification.objects.filter(user=user, read_at__isnull=True)
     labels = dict(R.CHOICES)
-    ctx = {"org": OrganizationSettings.load(), "nav_sections": sections, "unread_count": unread_qs.count(), "recent_notifications": list(unread_qs[:6]),
+    ctx = {"org": OrganizationSettings.load(), "nav_sections": sections, "mobile_tabs": tabs, "unread_count": unread_qs.count(), "recent_notifications": list(unread_qs[:6]),
            "role_options": [(r, labels[r]) for r in sorted(user.role_set, key=lambda x: (x != user.primary_role, x)) if r in labels]}
     if user.role in R.STAFF:
         ctx["birthdays_today"] = birthdays_today()

@@ -72,11 +72,13 @@ class BrandTests(ERPTestCase):
 
 class SidebarStyleTests(ERPTestCase):
     def test_css_has_scrollbar_styling(self):
-        css = open("static/css/app.css", encoding="utf-8").read()
-        self.assertIn(".sidebar nav::-webkit-scrollbar-thumb", css)
-        self.assertIn("scrollbar-width: thin", css)
-        self.assertIn("@keyframes e2e-two-spin", css)
-        self.assertIn(".sidebar nav { padding: 10px 10px 24px; flex: 1 1 auto; min-height: 0; overflow-y: auto; }", css)
+        import re
+
+        css = re.sub(r"\s+", "", open("static/css/app.css", encoding="utf-8").read())  # ignore formatting (a code formatter may reflow the file)
+        self.assertIn(".sidebarnav::-webkit-scrollbar-thumb", css)
+        self.assertIn("scrollbar-width:thin", css)
+        self.assertIn("@keyframese2e-two-spin", css)
+        self.assertIn(".sidebarnav{padding:10px10px24px;flex:11auto;min-height:0;overflow-y:auto;}", css)
 
 
 class HRUserCreateTests(ERPTestCase):
@@ -158,3 +160,33 @@ class HRUserPagesTests(ERPTestCase):
         self.dev.save()
         self.login(self.hr)
         self.assertEqual(self.client.get(f"/accounts/users/{self.dev.pk}/").status_code, 403)
+
+
+class MobileShellTests(ERPTestCase):
+    def test_pages_have_mobile_shell_and_pwa_markers(self):
+        self.login(self.founder)
+        r = self.client.get("/")
+        for marker in ("viewport-fit=cover", 'rel="manifest"', 'id="bottomMenu"', 'class="bottom-nav', 'id="drawerBackdrop"', 'class="m-title'):
+            self.assertContains(r, marker)
+        tabs = r.context["mobile_tabs"]
+        self.assertEqual([t["label"] for t in tabs], ["Home", "Tasks", "Attendance", "Requests"])
+
+    def test_bottom_tabs_follow_the_role(self):
+        self.login(self.founder)
+        self.assertEqual(len(self.client.get("/").context["mobile_tabs"]), 4)
+
+    def test_manifest_and_icons_exist(self):
+        import json
+        from pathlib import Path
+        base = Path("static/pwa")
+        m = json.loads((base / "manifest.json").read_text())
+        self.assertEqual(m["display"], "standalone")
+        for icon in m["icons"]:
+            self.assertTrue((base / icon["src"].rsplit("/", 1)[1]).exists())
+
+    def test_css_and_js_have_mobile_rules(self):
+        css = open("static/css/app.css", encoding="utf-8").read()
+        js = open("static/js/app.js", encoding="utf-8").read()
+        for s in (".bottom-nav", "table.table-stack", "drawer-open"):
+            self.assertIn(s, css)
+        self.assertIn("e2eStackTables", js)
