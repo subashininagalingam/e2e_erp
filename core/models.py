@@ -160,7 +160,7 @@ class AuditLog(ImmutableModel):
         indexes = [models.Index(fields=["object_type", "object_id"])]
 
     def __str__(self):
-        return f"{self.timestamp:%Y-%m-%d %H:%M} {self.action} {self.object_type}#{self.object_id}"
+        return f"{self.timestamp:%Y-%m-%d %I:%M %p} {self.action} {self.object_type}#{self.object_id}"
 
 
 class ApprovalRecord(ImmutableModel):

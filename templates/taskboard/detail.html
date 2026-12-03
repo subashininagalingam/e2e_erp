@@ -20,7 +20,7 @@
           {% if a.kind == 'VOICE' %}<div class="small fw-semibold mb-1"><i class="bi bi-mic-fill text-danger"></i> Voice note</div><audio controls preload="none" style="width:100%" src="{% url 'taskboard:file' a.pk %}"></audio>
           {% elif a.kind == 'IMAGE' %}<a href="{% url 'taskboard:file' a.pk %}" target="_blank" rel="noopener"><img class="attach-thumb" src="{% url 'taskboard:file' a.pk %}" alt="{{ a.original_name }}"></a>
           {% else %}<a class="d-flex align-items-center gap-2" href="{% url 'taskboard:file' a.pk %}"><i class="bi bi-file-earmark-text fs-3"></i><span>{{ a.original_name|truncatechars:34 }}</span></a>{% endif %}
-          <div class="small text-muted mt-1">{{ a.uploaded_by|default:"-" }} · {{ a.created_at|date:"d M H:i" }} · {{ a.size|filesizeformat }}</div>
+          <div class="small text-muted mt-1">{{ a.uploaded_by|default:"-" }} · {{ a.created_at|date:"d M h:i A" }} · {{ a.size|filesizeformat }}</div>
         </div></div>
       {% endfor %}
       </div></div></div>
@@ -68,7 +68,7 @@
       <b>{{ u.user|default:"System" }}</b> <span class="text-muted small">{{ u.kind|title }}{% if u.status %} · {{ u.status }}{% endif %}{% if u.progress is not None %} · {{ u.progress }}%{% endif %}</span>
       {% if u.note %}<div class="small">{{ u.note|linebreaksbr }}</div>{% endif %}
       {% for a in u.attachments.all %}<div class="small"><i class="bi bi-{% if a.kind == 'VOICE' %}mic{% elif a.kind == 'IMAGE' %}image{% else %}file-earmark{% endif %}"></i> {{ a.original_name|truncatechars:28 }}</div>{% endfor %}
-      <div class="small text-muted">{{ u.created_at|date:"d M Y H:i" }}</div></li>{% endfor %}</ul>
+      <div class="small text-muted">{{ u.created_at|date:"d M Y h:i A" }}</div></li>{% endfor %}</ul>
   </div></div></div>
 </div>
 {% endblock %}

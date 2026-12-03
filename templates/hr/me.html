@@ -3,7 +3,7 @@
 {% block content %}
 <div class="page-head">
   <div><h1>{% if dashboard %}Welcome, {{ user.get_short_name|default:user.username }}{% else %}My attendance{% endif %}</h1>
-    <p class="text-muted">{{ state.date|date:"l, d F Y" }}{% if user.reports_to %} · Reports to {{ user.reports_to }}{% endif %}{% if shift %} · Working hours {{ shift.0|time:"H:i" }}–{{ shift.1|time:"H:i" }}{% endif %}</p></div>
+    <p class="text-muted">{{ state.date|date:"l, d F Y" }}{% if user.reports_to %} · Reports to {{ user.reports_to }}{% endif %}{% if shift %} · Working hours {{ shift.0|time:"h:i A" }}–{{ shift.1|time:"h:i A" }}{% endif %}</p></div>
   <div class="actions">
     <a class="btn btn-primary" href="{% url 'hr:request_new' 'LEAVE' %}"><i class="bi bi-calendar2-x"></i> Leave</a>
     <a class="btn btn-outline-primary" href="{% url 'hr:request_new' 'PERMISSION' %}"><i class="bi bi-clock"></i> Permission</a>
@@ -20,7 +20,7 @@
 <div class="row g-3 mb-4">
   <div class="col-lg-4" data-aos="fade-up">
     <div class="card clock-card st-{{ state.state }} h-100">
-      <div class="text-muted small mb-1">{% if state.state == 'LUNCH' %}Lunch break - {{ state.cfg.lunch_minutes }} min allowed{% elif state.working %}Working since {{ state.live_since|time:"H:i" }}{% else %}Today's time{% endif %}</div>
+      <div class="text-muted small mb-1">{% if state.state == 'LUNCH' %}Lunch break - {{ state.cfg.lunch_minutes }} min allowed{% elif state.working %}Working since {{ state.live_since|time:"h:i A" }}{% else %}Today's time{% endif %}</div>
       {% if state.on_lunch %}
       <div class="big-clock" data-lunch-clock data-since="{{ state.lunch_since_iso }}" data-limit="{{ state.lunch_limit_seconds }}">--:--</div>
       <div class="small text-muted mt-1">Work clock paused at {{ state.base_seconds|hm }}</div>
@@ -29,7 +29,7 @@
       {% endif %}
       <div class="mt-3">{% include "hr/_clock_buttons.html" with s=state big=True %}</div>
       {% if state.stale %}<div class="small text-danger mt-2">You did not check out earlier; that session closes automatically at the end of the working day. Use "Missed check-in/out" if the times are wrong.</div>{% endif %}
-      {% if state.sessions %}<div class="small text-muted mt-3">Today: {% for x in state.sessions %}{% if x.kind == 'LUNCH' %}<i class="bi bi-cup-hot"></i> {% endif %}{{ x.check_in|time:"H:i" }}–{% if x.check_out %}{{ x.check_out|time:"H:i" }}{% else %}now{% endif %}{% if not forloop.last %} · {% endif %}{% endfor %}</div>{% endif %}
+      {% if state.sessions %}<div class="small text-muted mt-3">Today: {% for x in state.sessions %}{% if x.kind == 'LUNCH' %}<i class="bi bi-cup-hot"></i> {% endif %}{{ x.check_in|time:"h:i A" }}–{% if x.check_out %}{{ x.check_out|time:"h:i A" }}{% else %}now{% endif %}{% if not forloop.last %} · {% endif %}{% endfor %}</div>{% endif %}
       {% if state.attendance.is_late %}<div class="small text-warning mt-1"><i class="bi bi-alarm"></i> Marked late today ({{ state.attendance.late_minutes }} min after start)</div>{% endif %}
       {% if state.on_duty %}<div class="small mt-2"><span class="badge bg-info text-dark"><i class="bi bi-briefcase"></i> On duty today</span> {{ state.duty_note }}</div>{% endif %}
       {% if state.state == 'NONE' or state.state == 'OUT' %}

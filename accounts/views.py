@@ -78,7 +78,7 @@ def user_list(request):
         status = {User.PENDING: ("Awaiting Founder", "FOUNDER_PENDING"), User.REJECTED: ("Rejected", "REJECTED")}.get(
             u.approval_status, ("Active", "ACTIVE") if u.is_active else ("Disabled", "CANCELLED"))
         return [name, cell(u.username), cell(" + ".join(u.role_names())), cell(str(u.reports_to) if u.reports_to else "-"), cell(u.email),
-                cell(status[0], badge=status[1]), cell(f"{timezone.localtime(u.last_login):%d %b %Y %H:%M}" if u.last_login else "never")]
+                cell(status[0], badge=status[1]), cell(f"{timezone.localtime(u.last_login):%d %b %Y %I:%M %p}" if u.last_login else "never")]
 
     acts = [action("New user", "/accounts/users/new/", "btn-primary", "person-plus")]
     if founder:
@@ -125,7 +125,7 @@ def user_pending(request):
 
     def row(u):
         return [cell(str(u)), cell(u.username), cell(u.get_role_display()), cell(str(u.created_by) if u.created_by else "-"),
-                cell(f"{timezone.localtime(u.date_joined):%d %b %Y %H:%M}"),
+                cell(f"{timezone.localtime(u.date_joined):%d %b %Y %I:%M %p}"),
                 cell("Approve", f"/accounts/users/{u.pk}/approve/", cls="post"), cell("Reject", f"/accounts/users/{u.pk}/reject/", cls="post")]
 
     return render_table(request, title="Pending account approvals", subtitle="Accounts created by a Manager. Approving activates the login immediately.",

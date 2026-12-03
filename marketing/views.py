@@ -305,7 +305,7 @@ def calendar_view(request):
         by_day.setdefault(c.planned_date, []).append({"title": c.title, "url": f"/marketing/content/{c.pk}/", "platform": c.platform, "status": c.status, "kind": "planned"})
     for r in sched:
         by_day.setdefault(timezone.localtime(r.scheduled_for).date(), []).append({"title": r.content.title, "url": f"/marketing/content/{r.content_id}/", "platform": r.platform, "status": r.status,
-                                                                                    "kind": "scheduled", "time": timezone.localtime(r.scheduled_for).strftime("%H:%M")})
+                                                                                    "kind": "scheduled", "time": timezone.localtime(r.scheduled_for).strftime("%I:%M %p")})
     cells = [{"date": None}] * first.weekday()
     for n in range(1, last.day + 1):
         d = date(y, m, n)

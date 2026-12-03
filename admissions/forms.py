@@ -38,9 +38,9 @@ class AdmissionForm(BootstrapFormMixin, forms.Form):
     discount_reason = forms.CharField(required=False, max_length=200, help_text="Required when the discount is above the permitted limit.")
     initial_amount = forms.DecimalField(max_digits=10, decimal_places=2, min_value=0, initial=0, label="Initial amount received from student")
     payment_method = forms.ChoiceField(choices=[("", "---------")] + Admission.METHODS, required=False)
-    payment_reference = forms.CharField(max_length=80, required=False, label="Transaction / payment reference")
+    payment_reference = forms.CharField(max_length=80, required=False, label="Transaction / payment reference", help_text="Optional for Cash. Required for every other payment method.")
     payment_date = forms.DateField(required=False, widget=DATE(), label="Payment date")
-    payment_proof = SecureFileField(required=False, label="Payment screenshot (PNG/JPG/PDF)")
+    payment_proof = SecureFileField(required=False, label="Payment screenshot (optional)", help_text="PNG, JPG or PDF. Optional for every payment method.")
     emi_applicable = forms.BooleanField(required=False, label="Balance will be paid in EMI installments")
     emi_installments = forms.IntegerField(min_value=2, max_value=12, initial=3, required=False, label="Number of installments")
     emi_frequency = forms.ChoiceField(choices=Admission.FREQUENCIES, initial=Admission.MONTHLY, required=False)
@@ -125,8 +125,6 @@ class AdmissionForm(BootstrapFormMixin, forms.Form):
                     self.add_error("payment_method", "Select the payment method.")
                 if method and method != "CASH" and not ref:
                     self.add_error("payment_reference", "A reference is required for non-cash payments.")
-                if not d.get("payment_proof") and not (self.instance and self.instance.payment_proof_id):
-                    self.add_error("payment_proof", "Upload the payment screenshot / proof.")
             if d.get("emi_applicable"):
                 if final - initial <= 0:
                     self.add_error("emi_applicable", "No balance remains, so EMI is not possible.")

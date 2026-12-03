@@ -88,8 +88,14 @@
     document.getElementById("discWarn").classList.toggle("d-none", !over);
     document.getElementById("discReasonWrap").style.opacity = over ? 1 : .6;
     document.getElementById("emiWrap").style.opacity = $("emi_applicable").checked ? 1 : .45;
+    /* red * only where the field is actually required right now */
+    var star = window.e2eReqStar || function () {}, method = $("payment_method").value, emi = $("emi_applicable").checked;
+    star($("payment_method"), init > 0);
+    star($("payment_reference"), init > 0 && method !== "" && method !== "CASH");
+    star($("discount_reason"), over);
+    star($("emi_installments"), emi); star($("emi_first_due"), emi);
   }
-  ["course", "discount_amount", "initial_amount", "emi_installments", "emi_applicable"].forEach(function (n) { var el = $(n); if (el) { el.addEventListener("input", calc); el.addEventListener("change", calc); } });
+  ["course", "discount_amount", "initial_amount", "emi_installments", "emi_applicable", "payment_method"].forEach(function (n) { var el = $(n); if (el) { el.addEventListener("input", calc); el.addEventListener("change", calc); } });
   calc();
 })();
 </script>

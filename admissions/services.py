@@ -40,8 +40,6 @@ def submit_admission(admission_id, user):
                 raise WorkflowError("Select the payment method for the initial amount.")
             if adm.payment_method != "CASH" and not adm.payment_reference:
                 raise WorkflowError("A payment reference is required for non-cash payments.")
-            if adm.payment_proof_id is None:
-                raise WorkflowError("Upload the payment screenshot / proof.")
         if adm.emi_applicable and adm.final_fee - adm.initial_amount <= 0:
             raise WorkflowError("EMI is not possible when no balance remains.")
         old = adm.status

@@ -146,6 +146,6 @@ def reminders(request):
     return render_table(
         request, title="EMI Reminder History", subtitle="Every reminder, and every suppression (e.g. after a verified payment), is recorded here. One reminder per installment per timing - never duplicated.",
         filter_form=f, qs=qs, per_page=40, columns=["When", "Student", "Installment", "Timing", "Outcome", "Outstanding", "Detail"],
-        row=lambda r: [cell(f"{timezone.localtime(r.created_at):%d %b %Y %H:%M}"), cell(f"{r.installment.plan.admission.student.student_id} {r.installment.plan.admission.student.full_name}"),
+        row=lambda r: [cell(f"{timezone.localtime(r.created_at):%d %b %Y %I:%M %p}"), cell(f"{r.installment.plan.admission.student.student_id} {r.installment.plan.admission.student.full_name}"),
                        cell(f"#{r.installment.number}", f"/emi/installments/{r.installment_id}/"), cell(r.reminder_key), cell(r.get_outcome_display(), badge=r.outcome),
                        money_cell(r.amount_outstanding), cell(r.detail)])

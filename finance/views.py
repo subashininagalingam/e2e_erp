@@ -27,7 +27,7 @@ EXP_SUBMIT = (R.FOUNDER, R.MANAGER, R.FINANCE, R.BDE_HEAD)
 
 
 def _dt(v):
-    return f"{timezone.localtime(v):%d %b %Y %H:%M}" if v else ""
+    return f"{timezone.localtime(v):%d %b %Y %I:%M %p}" if v else ""
 
 
 # --------------------------------------------------------------- payments

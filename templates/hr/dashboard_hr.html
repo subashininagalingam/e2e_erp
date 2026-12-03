@@ -17,7 +17,7 @@
       {% for b in board %}<tr>
         <td><a href="{% url 'hr:employee_attendance' b.user.pk %}">{{ b.user }}</a><div class="small text-muted">{{ b.user.get_role_display }}</div></td>
         <td><span class="badge {% if b.state == 'Checked in' %}bg-success{% elif b.state == 'On lunch' %}bg-warning text-dark{% elif b.state == 'Checked out' %}bg-primary{% elif b.state == 'On leave' %}bg-info text-dark{% elif b.state == 'Not checked in' %}bg-danger{% else %}bg-secondary{% endif %}">{{ b.state }}</span>{% if b.leave_note %} <span class="small text-muted">({{ b.leave_note }})</span>{% endif %}{% if b.late %} <span class="badge bg-warning text-dark">Late</span>{% endif %}</td>
-        <td>{% if b.first_in %}{{ b.first_in|time:"H:i" }}{% else %}-{% endif %}</td><td>{% if b.last_out %}{{ b.last_out|time:"H:i" }}{% else %}-{% endif %}</td><td>{{ b.worked }}</td>
+        <td>{% if b.first_in %}{{ b.first_in|time:"h:i A" }}{% else %}-{% endif %}</td><td>{% if b.last_out %}{{ b.last_out|time:"h:i A" }}{% else %}-{% endif %}</td><td>{{ b.worked }}</td>
       </tr>{% empty %}<tr><td colspan="5" class="text-center text-muted py-4">No employees are tracked yet. Create users under Users, then they appear here.</td></tr>{% endfor %}
       </tbody></table></div>
   </div></div>

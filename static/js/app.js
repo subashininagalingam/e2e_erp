@@ -160,3 +160,52 @@
   }
   poll(); setInterval(poll, 20000);
 })();
+
+
+/* ---- Mobile "native app" buttons: float each form's Save / Submit bar above the bottom tabs, and give a tiny haptic tap ---- */
+(function () {
+  var mq = window.matchMedia("(max-width: 991.98px)");
+  function isBtn(el) { return el.nodeType === 1 && (el.classList.contains("btn") || el.tagName === "BUTTON"); }
+  function actionbars() {
+    if (!mq.matches) return;
+    document.querySelectorAll(".content form[method=post], .content form[method=POST]").forEach(function (form) {
+      if (form.dataset.mActionbar || form.closest(".modal, table, .att-widget, .dropdown-menu, .table-stack")) return;
+      var fields = form.querySelectorAll("input:not([type=hidden]):not([type=submit]):not([type=checkbox]):not([type=radio]), select, textarea");
+      if (fields.length < 2) return;
+      var submit = form.querySelector("button[type=submit].btn-primary, button[type=submit].btn-success, input[type=submit].btn-primary, button.btn-primary:not([type])");
+      if (!submit) return;
+      var bar = submit.parentElement;
+      var onlyButtons = bar !== form && Array.prototype.every.call(bar.children, isBtn);
+      if (!onlyButtons) {
+        if (bar !== form) return;               // buttons mixed with other content: leave as is
+        bar = document.createElement("div");
+        submit.parentNode.insertBefore(bar, submit);
+        bar.appendChild(submit);
+      }
+      bar.classList.add("m-actionbar");
+      form.dataset.mActionbar = "1";
+    });
+  }
+  document.addEventListener("click", function (e) {
+    if (mq.matches && navigator.vibrate && e.target.closest && e.target.closest(".btn, .bottom-nav a, .bottom-nav button")) { try { navigator.vibrate(8); } catch (x) {} }
+  }, { passive: true });
+  actionbars();
+  if (mq.addEventListener) mq.addEventListener("change", actionbars);
+})();
+
+
+/* ---- Required-field markers: every required input gets a red * on its label (also usable for conditional fields: e2eReqStar(el, on)) ---- */
+(function () {
+  function label(el) { return el.id ? document.querySelector('label[for="' + el.id + '"]') : null; }
+  window.e2eReqStar = function (el, on) {
+    var l = el && label(el); if (!l) return;
+    var star = l.querySelector(".req-star, .text-danger");
+    if (on && !star) { star = document.createElement("span"); star.className = "req-star text-danger"; star.textContent = " *"; l.appendChild(star); }
+    else if (!on && star && star.classList.contains("req-star")) star.remove();
+    else if (!on && star && star.textContent.trim() === "*") star.remove();
+  };
+  document.querySelectorAll("input[required], select[required], textarea[required]").forEach(function (el) {
+    if (el.type === "hidden" || el.type === "checkbox" || el.type === "radio") return;
+    var l = label(el); if (l && l.textContent.indexOf("*") === -1) window.e2eReqStar(el, true);
+  });
+})();

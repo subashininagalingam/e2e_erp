@@ -53,7 +53,7 @@ def archives(request):
     qs = MonthlyArchive.objects.all()
 
     def row(a):
-        return [cell(f"{a.year}-{a.month:02d}"), cell(f"v{a.version}"), cell(f"{timezone.localtime(a.generated_at):%d %b %Y %H:%M}"),
+        return [cell(f"{a.year}-{a.month:02d}"), cell(f"v{a.version}"), cell(f"{timezone.localtime(a.generated_at):%d %b %Y %I:%M %p}"),
                 cell(a.emailed_to or "not emailed"), cell("Excel", f"/archives/{a.pk}/xlsx/"), cell("PDF", f"/archives/{a.pk}/pdf/")]
 
     return render_table(request, title="Monthly Archives", subtitle="Every month's records are generated automatically on the 1st, stored here and emailed to the admin email.",
@@ -110,7 +110,7 @@ def audit_logs(request):
     log_audit("AUDIT_LOG_VIEWED", request=request)
     return render_table(request, title="Audit Logs", subtitle="Append-only. Entries cannot be edited or deleted.", filter_form=f, qs=qs, per_page=40,
                         columns=["When", "User", "Action", "Object", "IP", "Details"],
-                        row=lambda a: [cell(f"{timezone.localtime(a.timestamp):%d %b %Y %H:%M:%S}"), cell(a.actor_label or "system"), cell(a.action),
+                        row=lambda a: [cell(f"{timezone.localtime(a.timestamp):%d %b %Y %I:%M:%S %p}"), cell(a.actor_label or "system"), cell(a.action),
                                        cell(f"{a.object_type} #{a.object_id}" if a.object_type else ""), cell(a.ip_address or ""),
                                        cell((a.comment or str(a.new_values or ""))[:120])])
 
@@ -134,7 +134,7 @@ def email_logs(request):
     can_retry = request.user.role in (R.FOUNDER, R.TECH_ADMIN)
 
     def row(e):
-        r = [cell(f"{timezone.localtime(e.created_at):%d %b %H:%M}"), cell(e.recipient), cell(e.email_type), cell(e.subject[:60]), cell(e.related_label),
+        r = [cell(f"{timezone.localtime(e.created_at):%d %b %I:%M %p}"), cell(e.recipient), cell(e.email_type), cell(e.subject[:60]), cell(e.related_label),
              cell(e.get_status_display(), badge=e.status), cell(e.attempt_count), cell(e.error_details[:80])]
         r.append(cell("Retry", f"/email-logs/{e.pk}/retry/", cls="post") if can_retry and e.status in (EmailLog.FAILED, EmailLog.QUEUED) else cell(""))
         return r

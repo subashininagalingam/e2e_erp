@@ -197,8 +197,8 @@ class Request(models.Model):
             part = "" if self.day_part == self.FULL else f" ({self.get_day_part_display().lower()})"
             return f"{span}{part} · {self.days:g} day(s)"
         if self.kind == self.REGULARIZE:
-            return f"{self.from_date:%d %b %Y} · in {self.start_time:%H:%M} / out {self.end_time:%H:%M}"
-        return f"{self.from_date:%d %b %Y} · {self.start_time:%H:%M}-{self.end_time:%H:%M} · {self.hours:g} h"
+            return f"{self.from_date:%d %b %Y} · in {self.start_time:%I:%M %p} / out {self.end_time:%I:%M %p}"
+        return f"{self.from_date:%d %b %Y} · {self.start_time:%I:%M %p}-{self.end_time:%I:%M %p} · {self.hours:g} h"
 
 
 class RequestStep(models.Model):
@@ -326,7 +326,7 @@ class OnDutyRequest(models.Model):
     def summary(self):
         span = f"{self.from_date:%d %b}" if self.from_date == self.to_date else f"{self.from_date:%d %b} - {self.to_date:%d %b %Y}"
         if self.duration == self.HOURS and self.start_time and self.end_time:
-            return f"{span} · {self.start_time:%H:%M}-{self.end_time:%H:%M}"
+            return f"{span} · {self.start_time:%I:%M %p}-{self.end_time:%I:%M %p}"
         return f"{span} · {self.get_duration_display()}"
 
 

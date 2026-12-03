@@ -218,7 +218,7 @@ def manager_queue(request):
         request, title="Manager Approval Queue", subtitle="Review the evidence, then approve, reject (reason required) or request correction.",
         columns=["Student", "Course", "BDE", "Final fee", "Claimed received", "Method / reference", "Submitted", ""], qs=qs,
         row=lambda a: [cell(f"{a.student.student_id} {a.student.full_name}"), cell(a.course_name), cell(str(a.bde)), money_cell(a.final_fee), money_cell(a.initial_amount),
-                       cell(f"{a.get_payment_method_display() or '-'} {a.payment_reference}"), cell(f"{timezone.localtime(a.submitted_at):%d %b %H:%M}" if a.submitted_at else ""),
+                       cell(f"{a.get_payment_method_display() or '-'} {a.payment_reference}"), cell(f"{timezone.localtime(a.submitted_at):%d %b %I:%M %p}" if a.submitted_at else ""),
                        cell("Review", f"/admissions/{a.pk}/")], empty="No admissions are waiting for your review.")
 
 

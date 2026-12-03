@@ -88,7 +88,7 @@ def check_in(request):
     try:
         att = services.check_in(request.user, ip=get_client_ip(request), geo=_geo(request), on_duty=request.POST.get("mode") == "duty", duty_note=request.POST.get("duty_note", ""))
         log_audit("CHECK_IN", request=request, obj=att)
-        messages.success(request, f"Checked in at {timezone.localtime():%H:%M}." + (" You are marked late today." if att.is_late and att.sessions.count() == 1 else ""))
+        messages.success(request, f"Checked in at {timezone.localtime():%I:%M %p}." + (" You are marked late today." if att.is_late and att.sessions.count() == 1 else ""))
     except services.AttendanceError as e:
         messages.error(request, str(e))
     return _back(request)
@@ -114,7 +114,7 @@ def lunch_start(request):
     try:
         services.start_lunch(request.user)
         lim = HRSettings.load().lunch_minutes
-        messages.success(request, f"Lunch break started at {timezone.localtime():%H:%M} - your work clock is paused. Please be back within {lim} minutes.")
+        messages.success(request, f"Lunch break started at {timezone.localtime():%I:%M %p} - your work clock is paused. Please be back within {lim} minutes.")
     except services.AttendanceError as e:
         messages.error(request, str(e))
     return _back(request)
@@ -138,7 +138,7 @@ def check_out(request):
     try:
         att = services.check_out(request.user, geo=_geo(request))
         log_audit("CHECK_OUT", request=request, obj=att)
-        messages.success(request, f"Checked out at {timezone.localtime():%H:%M}. Worked today so far: {services.fmt_seconds(att.worked_seconds)}.")
+        messages.success(request, f"Checked out at {timezone.localtime():%I:%M %p}. Worked today so far: {services.fmt_seconds(att.worked_seconds)}.")
     except services.AttendanceError as e:
         messages.error(request, str(e))
     return _back(request)
@@ -364,7 +364,7 @@ def employees(request):
     def row(u):
         r = [cell(u.employee_code or "-"), cell(str(u), f"/hr/employees/{u.pk}/attendance/"), cell(u.get_role_display()), cell(u.designation or "-"),
              cell(str(u.reports_to) if u.reports_to else "-"), cell(f"{u.joining_date:%d %b %Y}" if u.joining_date else "-"),
-             cell(f"{u.shift_start:%H:%M}-{u.shift_end:%H:%M}" if u.shift_start and u.shift_end else "company hours"),
+             cell(f"{u.shift_start:%I:%M %p}-{u.shift_end:%I:%M %p}" if u.shift_start and u.shift_end else "company hours"),
              cell("Active" if u.is_active else "Disabled", badge="ACTIVE" if u.is_active else "CANCELLED")]
         r.append(cell("Edit", f"/hr/employees/{u.pk}/edit/") if editor else cell(""))
         return r

@@ -267,7 +267,7 @@ class StudentLeave(models.Model):
     def summary(self):
         span = f"{self.from_date:%d %b}" if self.from_date == self.to_date else f"{self.from_date:%d %b} - {self.to_date:%d %b %Y}"
         if self.kind == self.PERMISSION and self.start_time and self.end_time:
-            return f"{span} · {self.start_time:%H:%M}-{self.end_time:%H:%M}"
+            return f"{span} · {self.start_time:%I:%M %p}-{self.end_time:%I:%M %p}"
         return span
 
 

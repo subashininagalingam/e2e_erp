@@ -78,7 +78,7 @@
         <li class="k-{{ a.kind }}"><span class="dot"><i class="bi bi-{% if a.kind == 'CALL' %}telephone{% elif a.kind == 'WHATSAPP' %}whatsapp{% elif a.kind == 'EMAIL' %}envelope{% elif a.kind == 'MEETING' %}people{% elif a.kind == 'DEMO' %}easel{% elif a.kind == 'VISIT' %}door-open{% elif a.kind == 'STATUS' %}arrow-right-circle{% elif a.kind == 'ASSIGN' %}person-check{% elif a.kind == 'NOTE' %}sticky{% else %}gear{% endif %}"></i></span>
           <div class="tl-body">
             <div class="d-flex justify-content-between flex-wrap"><b>{{ a.get_kind_display }}{% if a.direction == 'IN' %} <span class="text-muted fw-normal">(they contacted us)</span>{% endif %}{% if a.outcome %} <span class="badge bg-light text-dark border">{{ a.get_outcome_display }}</span>{% endif %}</b>
-              <span class="small text-muted">{{ a.created_at|date:"d M Y, H:i" }}{% if a.user %} · {{ a.user }}{% endif %}</span></div>
+              <span class="small text-muted">{{ a.created_at|date:"d M Y, h:i A" }}{% if a.user %} · {{ a.user }}{% endif %}</span></div>
             {% if a.summary %}<div class="mt-1">{{ a.summary|linebreaksbr }}</div>{% endif %}
             <div class="small text-muted">{% if a.duration_min %}{{ a.duration_min }} min · {% endif %}{% if a.next_follow_up %}next follow-up {{ a.next_follow_up|date:"d M" }}{% endif %}</div>
           </div></li>

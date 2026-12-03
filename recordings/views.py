@@ -43,7 +43,7 @@ def recording_list(request):
     def row(r):
         mins = f"{r.duration_seconds // 60} min" if r.duration_seconds else "-"
         play = cell("Listen", f"/recordings/{r.pk}/") if r.status != CallRecording.DELETED else cell("Original deleted")
-        return [cell(str(r.lead), f"/leads/{r.lead_id}/"), cell(str(r.uploaded_by)), cell(f"{r.call_date:%d %b %Y}"), cell(mins), cell(f"{timezone.localtime(r.uploaded_at):%d %b %Y %H:%M}"),
+        return [cell(str(r.lead), f"/leads/{r.lead_id}/"), cell(str(r.uploaded_by)), cell(f"{r.call_date:%d %b %Y}"), cell(mins), cell(f"{timezone.localtime(r.uploaded_at):%d %b %Y %I:%M %p}"),
                 cell(r.get_status_display(), badge=STATUS_BADGE[r.status]), play]
     return render_table(request, title="Call recordings", columns=["Lead", "Uploaded by", "Call date", "Duration", "Uploaded", "Status", ""], qs=qs, row=row, filter_form=f,
                         actions=([action("Upload recording", "/recordings/upload/", "btn-primary", "upload")] if request.user.role in R.RECORDING_UPLOADERS else []) +
@@ -180,7 +180,7 @@ def archive_download(request, pk):
 def deletion_log(request):
     qs = RecordingDeletionLog.objects.select_related("archive", "deleted_by")
     return render_table(request, title="Original-recording deletion log", columns=["Deleted", "Recording", "Lead", "Uploaded by", "Archive", "Reason", "File removed"], qs=qs,
-                        row=lambda d: [cell(f"{timezone.localtime(d.deleted_at):%d %b %Y %H:%M}"), cell(f"#{d.recording_id} {d.original_name[:30]}"), cell(d.lead_label), cell(d.uploaded_by_label),
+                        row=lambda d: [cell(f"{timezone.localtime(d.deleted_at):%d %b %Y %I:%M %p}"), cell(f"#{d.recording_id} {d.original_name[:30]}"), cell(d.lead_label), cell(d.uploaded_by_label),
                                        cell(str(d.archive) if d.archive else "-"), cell(d.reason), cell("Yes" if d.file_removed else "NO - " + d.note)], empty="No original has been deleted.")
 
 

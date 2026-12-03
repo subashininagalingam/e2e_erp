@@ -24,14 +24,21 @@ class ApprovalWorkflowTests(ERPTestCase):
         self.assertFalse(draft.number)  # no number until the Founder issues it
         self.assertTrue(self.emails_to(self.manager.email, "ADMISSION_SUBMITTED").exists())
 
-    def test_submission_requires_proof_and_reference(self):
-        from admissions.forms import AdmissionForm  # noqa: F401
-
+    def test_submission_reference_rules_and_optional_screenshot(self):
+        # non-cash: reference is required, screenshot is optional
         a = self.new_admission(submit=False)
-        a.payment_proof = None
+        a.payment_proof, a.payment_reference = None, ""
         a.save()
         with self.assertRaises(adm.WorkflowError):
             adm.submit_admission(a.pk, self.bde1)
+        a.payment_reference = "UPI-REF-OPT-1"
+        a.save()
+        adm.submit_admission(a.pk, self.bde1)  # no screenshot needed
+        # cash: reference and screenshot are both optional
+        c = self.new_admission(submit=False, method="CASH")
+        c.payment_proof, c.payment_reference = None, ""
+        c.save()
+        adm.submit_admission(c.pk, self.bde1)
 
     def test_only_own_admission_can_be_submitted(self):
         a = self.new_admission(submit=False)
@@ -281,3 +288,27 @@ class PaymentVerificationTests(ERPTestCase):
         self.assertTrue(b.invoices.filter(doc_type=Invoice.CREDIT_NOTE).exists())
         with self.assertRaises(ImmutableRecordError):
             LedgerEntry.objects.first().delete()
+
+
+class AdmissionPaymentFormRules(ERPTestCase):
+    def _form(self, method, ref):
+        from django.http import QueryDict
+
+        from admissions.forms import AdmissionForm
+        from core.utils import today
+
+        d = QueryDict(mutable=True)
+        d.update({"full_name": "Form Rule", "email": f"fr{method}{bool(ref)}@example.com", "mobile": "9876500011", "course": str(self.course.pk),
+                  "admission_date": str(today()), "discount_amount": "0", "initial_amount": "5000", "payment_method": method,
+                  "payment_reference": ref, "payment_date": str(today()), "action": "submit"})
+        return AdmissionForm(d, {}, user=self.bde1)  # no screenshot uploaded
+
+    def test_cash_needs_no_reference_or_screenshot(self):
+        self.assertTrue(self._form("CASH", "").is_valid())
+
+    def test_non_cash_needs_reference_but_not_screenshot(self):
+        f = self._form("UPI", "")
+        self.assertFalse(f.is_valid())
+        self.assertIn("payment_reference", f.errors)
+        self.assertNotIn("payment_proof", f.errors)
+        self.assertTrue(self._form("UPI", "UTR-12345").is_valid())

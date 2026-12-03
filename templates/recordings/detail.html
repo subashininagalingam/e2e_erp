@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load erp %}
 {% block content %}
-<div class="page-head"><div><h1>Recording #{{ rec.pk }}</h1><p class="text-muted">{{ rec.lead }} · call on {{ rec.call_date|date:"d M Y" }} · uploaded by {{ rec.uploaded_by }} on {{ rec.uploaded_at|date:"d M Y H:i" }}</p></div>
+<div class="page-head"><div><h1>Recording #{{ rec.pk }}</h1><p class="text-muted">{{ rec.lead }} · call on {{ rec.call_date|date:"d M Y" }} · uploaded by {{ rec.uploaded_by }} on {{ rec.uploaded_at|date:"d M Y h:i A" }}</p></div>
   <div class="actions">{{ rec.status|badge:rec.get_status_display }}</div></div>
 <div class="card"><div class="card-body-e2e">
   {% if rec.status == 'DELETED' %}<div class="alert alert-secondary mb-0">The original was deleted under the retention policy. It remains in the verified monthly archive ({{ rec.archive }}).</div>

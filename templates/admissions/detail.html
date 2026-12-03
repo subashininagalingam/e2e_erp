@@ -95,11 +95,11 @@
 
     <div class="card" data-aos="fade-up"><div class="card-head"><h2>Approval history</h2></div><div class="card-body-e2e">
       <ul class="timeline mb-0">{% for h in history %}<li class="{% if h.action == 'REJECT' %}rej{% endif %}"><b>{{ h.stage|title }} · {{ h.action|title }}</b>{% if h.to_status %} <span class="text-muted">→ {{ h.to_status|status_label }}</span>{% endif %}
-        {% if h.comment %}<div>“{{ h.comment }}”</div>{% endif %}<small>{{ h.actor_label }} · {{ h.created_at|date:"d M Y H:i" }}</small></li>
+        {% if h.comment %}<div>“{{ h.comment }}”</div>{% endif %}<small>{{ h.actor_label }} · {{ h.created_at|date:"d M Y h:i A" }}</small></li>
       {% empty %}<li><small class="text-muted">No actions yet.</small></li>{% endfor %}</ul></div></div>
 
     {% if changes %}<div class="card mt-3"><div class="card-head"><h2>Change log</h2></div><div class="card-body-e2e"><ul class="list-unstyled small mb-0">
-      {% for c in changes|slice:":10" %}<li class="mb-1"><b>{{ c.action }}</b> <span class="text-muted">{{ c.actor_label|default:"system" }} · {{ c.timestamp|date:"d M H:i" }}</span></li>{% endfor %}</ul></div></div>{% endif %}
+      {% for c in changes|slice:":10" %}<li class="mb-1"><b>{{ c.action }}</b> <span class="text-muted">{{ c.actor_label|default:"system" }} · {{ c.timestamp|date:"d M h:i A" }}</span></li>{% endfor %}</ul></div></div>{% endif %}
   </div>
 </div>
 {% endblock %}
