@@ -39,9 +39,9 @@
       <tr>
         <td>{{ d.date|date:"D, d M" }}</td>
         <td>{{ d.code|pillcode }} <span class="small text-muted">{{ d.label }}{% if d.holiday %} · {{ d.holiday }}{% endif %}</span></td>
-        <td>{% if d.attendance.first_in %}{{ d.attendance.first_in|time:"H:i" }}{% else %}-{% endif %}</td>
-        <td>{% if d.attendance.last_out %}{{ d.attendance.last_out|time:"H:i" }}{% else %}-{% endif %}</td>
-        <td class="small">{% for x in d.attendance.sessions.all %}{% if x.kind == 'WORK' %}{{ x.check_in|time:"H:i" }}–{% if x.check_out %}{{ x.check_out|time:"H:i" }}{% else %}…{% endif %}{% if not forloop.last %}, {% endif %}{% endif %}{% empty %}-{% endfor %}</td>
+        <td>{% if d.attendance.first_in %}{{ d.attendance.first_in|time:"h:i A" }}{% else %}-{% endif %}</td>
+        <td>{% if d.attendance.last_out %}{{ d.attendance.last_out|time:"h:i A" }}{% else %}-{% endif %}</td>
+        <td class="small">{% for x in d.attendance.sessions.all %}{% if x.kind == 'WORK' %}{{ x.check_in|time:"h:i A" }}–{% if x.check_out %}{{ x.check_out|time:"h:i A" }}{% else %}…{% endif %}{% if not forloop.last %}, {% endif %}{% endif %}{% empty %}-{% endfor %}</td>
         <td>{% if d.worked_seconds %}{{ d.worked_seconds|hm }}{% else %}-{% endif %}</td>
         <td class="small">{% if d.lunch_minutes %}{{ d.lunch_minutes }}m{% if d.lunch_auto %} <span class="text-muted">(auto)</span>{% endif %}{% if d.lunch_over %} <span class="text-danger">+{{ d.lunch_over }}</span>{% endif %}{% else %}-{% endif %}</td>
         <td class="small">
