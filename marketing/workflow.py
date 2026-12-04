@@ -184,6 +184,19 @@ def decide(step_id, user, decision, comment=""):
     log_audit(f"MARKETING_{decision}", actor=user, obj=subject, new={"stage": step.stage, "round": step.round}, comment=comment)
     creator = subject.created_by
     if decision == "APPROVE":
+        # A person who holds several roles (e.g. Manager + Marketing Lead) approves once and that single approval covers every
+        # consecutive stage they are eligible for - each stage is still stored as APPROVED, with its own role, who and when.
+        covered = [label]
+        while True:
+            nxt = _steps(subject, round=step.round, status=ApprovalStep.PENDING).order_by("order").first()
+            if not nxt or not eligible_users(nxt).filter(pk=user.pk).exists():
+                break
+            nxt.status, nxt.acted_by, nxt.acted_role, nxt.acted_at, nxt.comment = ApprovalStep.APPROVED, user, STAGE_ROLE[nxt.stage], now, comment
+            nxt.save()
+            record_approval(f"marketing_{_kind(subject)}", subject, user, nxt.stage, "APPROVE", subject.IN_REVIEW, nxt.status, comment, label=str(subject)[:100])
+            log_audit("MARKETING_APPROVE", actor=user, obj=subject, new={"stage": nxt.stage, "round": nxt.round, "dual_role": True}, comment=comment)
+            covered.append(STAGE_LABEL[nxt.stage])
+        label = " + ".join(covered)
         nxt = _steps(subject, round=step.round, status=ApprovalStep.PENDING).order_by("order").first()
         if nxt:
             nxt.activated_at = now

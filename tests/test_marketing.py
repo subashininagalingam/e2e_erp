@@ -67,6 +67,33 @@ class ApprovalChainTests(MarketingBase):
         self.assertEqual(item.status, "APPROVED")
         self.assertTrue(item.is_fully_approved())
 
+    def test_dual_role_person_approves_all_their_stages_in_one_go(self):
+        """A Manager who is also Marketing Lead approves once; BOTH the Marketing Lead and the Manager stages show as approved."""
+        self.manager.set_extra_roles([R.MARKETING_LEAD])
+        self.manager.save()
+        ml_only = self.ml
+        ml_only.is_active = False  # the dual-role Manager is the only Marketing Lead
+        ml_only.save()
+        item = self.content()
+        workflow.submit(item, self.dme)
+        item.refresh_from_db()
+        workflow.decide(workflow.can_decide(self.tl, item).pk, self.tl, "APPROVE", "ok")
+        item.refresh_from_db()
+        step = workflow.can_decide(self.manager, item)
+        self.assertEqual(step.stage, "MARKETING_LEAD")
+        workflow.decide(step.pk, self.manager, "APPROVE", "looks good")
+        item.refresh_from_db()
+        done = {s.stage: s for s in item.approval_steps.filter(round=item.approval_round, status="APPROVED")}
+        self.assertEqual(set(done), {"TEAM_LEAD", "MARKETING_LEAD", "MANAGER"})
+        self.assertEqual(done["MARKETING_LEAD"].acted_by, self.manager)
+        self.assertEqual(done["MANAGER"].acted_by, self.manager)
+        self.assertEqual(done["MANAGER"].acted_role, R.MANAGER)
+        self.assertEqual(item.current_stage, "FOUNDER")  # the Founder stage is still pending
+        workflow.decide(workflow.can_decide(self.founder, item).pk, self.founder, "APPROVE", "final")
+        item.refresh_from_db()
+        self.assertEqual(item.status, "APPROVED")
+        self.assertTrue(item.is_fully_approved())
+
     def test_stages_cannot_be_skipped(self):
         item = self.content()
         workflow.submit(item, self.dme)
