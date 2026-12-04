@@ -127,9 +127,18 @@ def map_columns(headers, line):
 
 
 def _clean_phone(v):
-    digits = re.sub(r"\D", "", str(v or ""))
-    if digits.endswith(".0"):
-        digits = digits[:-2]
+    """Sheets often hand numbers over as floats (9876543210.0) or in scientific notation (9.87654321E+9); strip that BEFORE removing non-digits,
+    otherwise the '.0' turns into an extra trailing zero and the first digit gets cut off."""
+    if isinstance(v, float) and v == v and v.is_integer():
+        v = int(v)
+    text = str(v if v is not None else "").strip()
+    if re.fullmatch(r"\d+(\.\d+)?[eE]\+?\d+", text):
+        try:
+            text = format(Decimal(text), "f")
+        except InvalidOperation:
+            pass
+    text = re.sub(r"\.0*$", "", text)  # "9876543210.0" -> "9876543210"
+    digits = re.sub(r"\D", "", text)
     if len(digits) >= 12 and digits.startswith("91"):
         digits = digits[-10:]
     return digits[-10:] if len(digits) >= 10 else digits

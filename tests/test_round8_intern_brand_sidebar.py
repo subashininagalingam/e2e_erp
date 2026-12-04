@@ -190,3 +190,34 @@ class MobileShellTests(ERPTestCase):
         for s in (".bottom-nav", "table.table-stack", "drawer-open"):
             self.assertIn(s, css)
         self.assertIn("e2eStackTables", js)
+
+    def test_mobile_native_buttons_rules_exist(self):
+        import re
+        css = re.sub(r"\s+", "", open("static/css/app.css", encoding="utf-8").read())
+        js = open("static/js/app.js", encoding="utf-8").read()
+        for s in (".m-actionbar{", ".content .btn,", ".nav-tabs.nav-link{", "min-height:48px"):
+            self.assertIn(re.sub(r"\s+", "", s), css)
+        self.assertIn("m-actionbar", js)
+
+
+class PurgeLeadsCommandTests(ERPTestCase):
+    def test_dry_run_then_delete(self):
+        from io import StringIO
+
+        from django.core.management import call_command
+        from leads.models import Lead, LeadActivity
+
+        lead = Lead.objects.create(name="Purge Me", phone="9000000001")
+        LeadActivity.objects.create(lead=lead, kind="NOTE", note="x") if hasattr(LeadActivity, "note") else None
+        call_command("purge_leads", stdout=StringIO())
+        self.assertEqual(Lead.objects.count(), 1)  # dry run changes nothing
+        call_command("purge_leads", "--yes", stdout=StringIO())
+        self.assertEqual(Lead.objects.count(), 0)
+
+
+class LeadSheetPhoneTests(ERPTestCase):
+    def test_float_and_scientific_numbers_keep_all_digits(self):
+        from leads.services import _clean_phone
+
+        for raw in (9876543210.0, "9876543210.0", "9.87654321E+9", 9876543210, "+91 98765 43210", "919876543210", "09876543210"):
+            self.assertEqual(_clean_phone(raw), "9876543210", raw)
