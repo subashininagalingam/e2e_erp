@@ -5,11 +5,11 @@
   <div class="actions">{{ p.status|badge:p.get_status_display }}{% if p.completed_at %}<span class="small text-muted ms-2">Completed {{ p.completed_at|date:"d M Y" }}</span>{% endif %}</div></div>
 <div class="row g-3">
   <div class="col-lg-7"><div class="card"><div class="card-head"><h2>Submissions</h2></div><div class="card-body-e2e">
-    {% for s in subs reversed %}<div class="mb-3 pb-3 border-bottom"><div class="d-flex justify-content-between"><b>Version {{ s.version }}</b><span class="small text-muted">{{ s.submitted_at|date:"d M Y H:i" }}</span></div>
+    {% for s in subs reversed %}<div class="mb-3 pb-3 border-bottom"><div class="d-flex justify-content-between"><b>Version {{ s.version }}</b><span class="small text-muted">{{ s.submitted_at|date:"d M Y h:i A" }}</span></div>
       <p class="mb-1">{{ s.description|linebreaksbr }}</p>{% if s.notes %}<div class="small text-muted">Notes: {{ s.notes }}</div>{% endif %}
       {% if s.file %}<a class="btn btn-sm btn-outline-primary mt-1" href="{% url 'learning:project_file' p.pk s.version %}"><i class="bi bi-download"></i> {{ s.original_name|default:"Download" }} ({{ s.size|filesizeformat }})</a>{% endif %}</div>{% endfor %}</div></div></div>
   <div class="col-lg-5"><div class="card"><div class="card-head"><h2>Review history</h2></div><div class="card-body-e2e">
-    <ul class="timeline">{% for r in reviews %}<li class="{% if r.action == 'APPROVE' or r.action == 'COMPLETE' %}ok{% elif r.action == 'REJECT' %}bad{% endif %}"><b>{{ r.get_action_display }}</b> · {{ r.reviewer }}<div class="small text-muted">v{{ r.submission_version }} · {{ r.created_at|date:"d M Y H:i" }}</div>{% if r.comment %}<div class="small">"{{ r.comment }}"</div>{% endif %}</li>
+    <ul class="timeline">{% for r in reviews %}<li class="{% if r.action == 'APPROVE' or r.action == 'COMPLETE' %}ok{% elif r.action == 'REJECT' %}bad{% endif %}"><b>{{ r.get_action_display }}</b> · {{ r.reviewer }}<div class="small text-muted">v{{ r.submission_version }} · {{ r.created_at|date:"d M Y h:i A" }}</div>{% if r.comment %}<div class="small">"{{ r.comment }}"</div>{% endif %}</li>
       {% empty %}<li>Waiting for the trainer's review.</li>{% endfor %}</ul></div></div></div>
 </div>
 {% if is_trainer %}

@@ -104,6 +104,11 @@ LEAD_TASK_TARGETS = {
     BDE_HEAD: (BDE, INTERN, EMPLOYEE, TECH_INTERN),
     MARKETING_LEAD: (MARKETING_LEAD, DME, MKT_INTERN, TEAM_LEAD, TECH_INTERN),
 }
+# Department heads see EVERY person (and their tasks, availability and reports) of the listed roles, i.e. the whole department, not only their own team.
+# (A Technical Team Lead still sees only their own team.)
+DEPARTMENT_HEADS = {
+    TECH_LEAD: (TECH_TEAM_LEAD, DEVELOPER, INTERN, TECH_INTERN),  # NOT Testing or Trainer teams (they have their own leads)
+}
 REPORT_VIEWERS = (FOUNDER, MANAGER, HR) + TEAM_LEAD_ROLES  # may open the weekly / monthly team performance report (data is scoped per role)
 MEETING_CREATORS = (FOUNDER, MANAGER, HR) + TEAM_LEAD_ROLES  # may create / edit / cancel meetings (others only see meetings they are invited to)
 MEETING_VIEWERS_ALL = (FOUNDER, MANAGER, HR)  # see every meeting in the organisation

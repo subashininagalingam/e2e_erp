@@ -46,10 +46,10 @@
   <div class="col-lg-8">
     {% include "partials/_cards.html" %}
     <div class="card mt-3" data-aos="fade-up"><div class="card-body-e2e">
-      <form method="post" action="{% url 'hr:presence_set' %}" class="row g-2 align-items-end">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+      <form method="post" action="{% url 'hr:presence_set' %}" class="row g-2 align-items-end" data-presence-form>{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
         <div class="col-md-4"><label class="form-label small"><span class="pres-dot pres-{{ presence.status }}"></span> My status</label><select class="form-select" name="status">{% for code, label in presence_choices %}<option value="{{ code }}" {% if code == presence.status %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
         <div class="col-md-5"><label class="form-label small">Note</label><input class="form-control" name="note" maxlength="100" value="{{ presence.note }}" placeholder="optional"></div>
-        <div class="col-md-3"><button class="btn btn-outline-primary w-100" type="submit">Update</button></div></form>
+        <div class="col-md-3"><button class="btn btn-outline-primary w-100" type="submit" disabled title="Change your status or note to update">Update</button></div></form>
       
 <div class="small mt-2">
     <a href="{% url 'hr:team_status' %}">

@@ -12,7 +12,7 @@
         <dt>Student</dt><dd><a href="{% url 'admissions:detail' it.p.admission_id %}">{{ it.p.admission.student.student_id }} {{ it.p.admission.student.full_name }}</a></dd>
         <dt>Type</dt><dd>{% if it.p.installment %}EMI installment #{{ it.p.installment.number }}{% elif it.p.is_initial %}Initial payment{% else %}Fee payment{% endif %}</dd>
         <dt>Method</dt><dd>{{ it.p.get_method_display }}</dd><dt>Reference</dt><dd>{{ it.p.reference|default:"-" }}</dd>
-        <dt>Date received</dt><dd>{{ it.p.paid_on|date:"d M Y" }}</dd><dt>Reported by</dt><dd>{{ it.p.reported_by }} · {{ it.p.reported_at|date:"d M H:i" }}</dd>
+        <dt>Date received</dt><dd>{{ it.p.paid_on|date:"d M Y" }}</dd><dt>Reported by</dt><dd>{{ it.p.reported_by }} · {{ it.p.reported_at|date:"d M h:i A" }}</dd>
         <dt>Admission</dt><dd>{{ it.p.admission.status|badge:it.p.admission.get_status_display }}</dd>
         <dt>Proof</dt><dd>{% if it.p.proof_id %}<a target="_blank" rel="noopener" href="{% url 'core:document' it.p.proof_id %}"><i class="bi bi-paperclip"></i> View screenshot / proof</a>{% else %}none{% endif %}</dd></dl>
       {% if it.dup %}<div class="danger-banner"><i class="bi bi-files"></i> This reference also appears on another payment record. Check for duplicates.</div>{% endif %}

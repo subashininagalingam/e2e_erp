@@ -1838,52 +1838,51 @@ body {
   margin-right: 6px;
 }
 
-.pres-ACTIVE {
-  background: #1b9e5a;
-}
-
-.pres-AWAY {
-  background: #e9a23b;
-}
-
-.pres-BUSY {
-  background: #d6283f;
-}
-
-.pres-DND {
-  background: #7a1f2b;
-  box-shadow: 0 0 0 2px #fde0e4;
-}
-
-.pres-OFFLINE {
-  background: #c9d0db;
-}
-
-/* Round 5: availability dots and on-duty pill */
+/* Availability colours: every status has its OWN colour (no two look alike) */
+.pres-ACTIVE,
 .pres-AVAILABLE {
-  background: #1b9e5a;
+  background: #1b9e5a; /* green */
 }
 
 .pres-WFH {
-  background: #2f7fd6;
+  background: #0aa5b8; /* teal */
 }
 
 .pres-ON_DUTY {
-  background: #7a5bd6;
+  background: #7a5bd6; /* purple */
 }
 
 .pres-IN_MEETING {
-  background: #d6a028;
+  background: #f08a24; /* orange */
+}
+
+.pres-AWAY {
+  background: #f2c230; /* yellow */
+}
+
+.pres-BUSY {
+  background: #d6283f; /* red */
+}
+
+.pres-DND {
+  background: #1f2937; /* near-black */
+  box-shadow: 0 0 0 2px #d4d9e2;
 }
 
 .pres-ON_LEAVE {
-  background: #8892a6;
-  box-shadow: 0 0 0 2px #e4e8f0;
+  background: #d6479a; /* pink */
 }
 
-.pres-IN_MEETING,
-.pres-BUSY {
-  box-shadow: 0 0 0 2px rgba(214, 40, 63, .12);
+.pres-OFFLINE {
+  background: #fff;
+  border: 2px solid #9aa3b2; /* hollow grey ring */
+}
+
+.pres-wfh-tag {
+  background: rgba(10, 165, 184, 0.14);
+  color: #067a89;
+  font-weight: 650;
+  margin-left: 4px;
 }
 
 .c-OD {
@@ -1989,4 +1988,152 @@ body {
   table.table-stack td.stack-span { display: block; text-align: center; }
   table.table-stack td.stack-span::before { display: none; }
   table.table-stack td > * { max-width: 100%; }
+}
+
+/* =====================================================================================================
+   Mobile "native app" controls (phones / small tablets only; desktop untouched)
+   - big rounded buttons with press feedback, tonal (filled) secondary buttons instead of thin outlines,
+   - the main Save / Submit button of a form floats in a bar above the bottom tabs (class .m-actionbar, added by app.js),
+   - tabs become pills, dropdown rows get bigger tap areas.
+   ===================================================================================================== */
+@media (max-width: 991.98px) {
+  .content .btn,
+  .modal .btn,
+  .offcanvas .btn {
+    min-height: 48px;
+    padding: 0 1.1rem;
+    border-radius: 14px;
+    font-size: 1rem;
+    font-weight: 650;
+    letter-spacing: 0.01em;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    box-shadow: none;
+    transition: transform 0.12s ease, filter 0.12s ease, background-color 0.12s ease;
+  }
+  .content .btn:active,
+  .modal .btn:active,
+  .bottom-nav a:active,
+  .bottom-nav button:active {
+    transform: scale(0.96);
+    filter: brightness(0.94);
+  }
+  .content .btn i { font-size: 1.15em; }
+  .content .btn-sm,
+  .modal .btn-sm {
+    min-height: 40px;
+    padding: 0 0.95rem;
+    border-radius: 12px;
+    font-size: 0.9rem;
+  }
+  .content .btn-lg { min-height: 56px; border-radius: 16px; font-size: 1.1rem; }
+
+  /* filled primary / success / danger with a soft coloured shadow, like app CTAs */
+  .content .btn-primary,
+  .modal .btn-primary { box-shadow: 0 6px 16px rgba(200, 16, 46, 0.28); }
+  .content .btn-success,
+  .modal .btn-success { box-shadow: 0 6px 16px rgba(40, 152, 48, 0.25); }
+  .content .btn-danger,
+  .modal .btn-danger { box-shadow: 0 6px 16px rgba(220, 53, 69, 0.25); }
+
+  /* outline buttons -> tonal (filled light) buttons */
+  .content .btn-outline-secondary,
+  .content .btn-light,
+  .modal .btn-outline-secondary,
+  .modal .btn-light {
+    background: #eef1f6;
+    border-color: transparent;
+    color: var(--ink);
+  }
+  .content .btn-outline-primary,
+  .modal .btn-outline-primary { background: rgba(200, 16, 46, 0.09); border-color: transparent; color: var(--e2e-red); }
+  .content .btn-outline-danger,
+  .modal .btn-outline-danger { background: rgba(220, 53, 69, 0.1); border-color: transparent; color: #c0182b; }
+  .content .btn-outline-success,
+  .modal .btn-outline-success { background: rgba(40, 152, 48, 0.12); border-color: transparent; color: #1f7a27; }
+  .content .btn-outline-warning,
+  .modal .btn-outline-warning { background: rgba(240, 192, 48, 0.2); border-color: transparent; color: #8a6200; }
+  .content .btn-outline-secondary:hover,
+  .content .btn-outline-primary:hover,
+  .content .btn-outline-danger:hover,
+  .content .btn-outline-success:hover,
+  .content .btn-outline-warning:hover { color: inherit; }
+  .content .btn-outline-primary:hover { color: var(--e2e-red); background: rgba(200, 16, 46, 0.14); }
+  .content .btn[disabled],
+  .content .btn.disabled { opacity: 0.45; box-shadow: none; }
+
+  /* page header actions: first (primary) button takes a full row, others share rows */
+  .page-head .actions > .btn-primary:first-child,
+  .page-head .actions > form:first-child { flex: 1 1 100%; }
+
+  /* buttons inside a card row (table cards, list rows) share the width evenly */
+  table.table-stack td.stack-actions { gap: 8px; }
+  table.table-stack td.stack-actions > .btn,
+  table.table-stack td.stack-actions > form { flex: 1 1 calc(50% - 8px); }
+  table.table-stack td.stack-actions form .btn { width: 100%; }
+  .btn-group { width: 100%; }
+  .btn-group > .btn { flex: 1 1 0; }
+
+  .filter-bar > *:has(> .btn),
+  .content .row > .col-auto:has(> .btn) { flex: 0 0 100%; width: 100%; display: flex; gap: 10px; }
+  .filter-bar > *:has(> .btn) > .btn,
+  .content .row > .col-auto:has(> .btn) > .btn { flex: 1 1 0; }
+  .clock-card .btn-lg,
+  .clock-card form .btn { width: 100%; }
+
+  /* the floating save bar (JS adds .m-actionbar to the element holding a form's submit buttons) */
+  .m-actionbar {
+    position: sticky;
+    bottom: calc(66px + env(safe-area-inset-bottom));
+    z-index: 1020;
+    display: flex !important;
+    flex-wrap: nowrap;
+    gap: 10px;
+    width: 100% !important;
+    max-width: 100% !important;
+    flex: 0 0 100% !important;
+    margin-top: 16px;
+    padding: 10px;
+    background: rgba(255, 255, 255, 0.96);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    box-shadow: 0 8px 28px rgba(20, 23, 29, 0.16);
+  }
+  .m-actionbar > .btn,
+  .m-actionbar > a,
+  .m-actionbar > button { flex: 1 1 0; width: auto; }
+  .m-actionbar > .btn-primary,
+  .m-actionbar > .btn-success { flex: 2 1 0; }
+
+  /* tabs -> pill chips */
+  .nav-tabs { border-bottom: 0; gap: 8px; padding-bottom: 4px; }
+  .nav-tabs .nav-link {
+    border: 0;
+    border-radius: 999px;
+    background: #eef1f6;
+    color: var(--ink-soft);
+    font-weight: 600;
+    padding: 9px 16px;
+    min-height: 40px;
+  }
+  .nav-tabs .nav-link.active { background: var(--e2e-red); color: #fff; }
+  .nav-pills .nav-link { border-radius: 999px; min-height: 40px; padding: 9px 16px; font-weight: 600; }
+
+  /* dropdown rows: bigger tap area */
+  .dropdown-menu { border-radius: 16px; padding: 6px; }
+  .dropdown-item { min-height: 46px; display: flex; align-items: center; gap: 10px; border-radius: 10px; padding: 8px 12px; }
+
+  /* softer, rounder fields to match the buttons */
+  .form-control,
+  .form-select { border-radius: 12px; }
+  .form-label { font-weight: 600; font-size: 0.85rem; }
+  .badge { border-radius: 999px; }
+}
+
+@media (hover: none) {
+  .content .btn:hover { filter: none; }
 }

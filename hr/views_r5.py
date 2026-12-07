@@ -160,7 +160,7 @@ def team_status(request):
             continue
         if want and a["code"] != want:
             continue
-        rows.append({"user": u, "code": a["code"], "label": a["label"], "note": a["note"], "since": a["since"], "on_duty": a["code"] == "ON_DUTY",
+        rows.append({"user": u, "code": a["code"], "label": a["label"], "note": a["note"], "since": a["since"], "on_duty": a["code"] == "ON_DUTY", "wfh": a["wfh"],
                      "duty_note": a["attendance"].duty_note if a["attendance"] else ""})
     order = {"AVAILABLE": 0, "WFH": 1, "ON_DUTY": 2, "IN_MEETING": 3, "BUSY": 4, "DND": 5, "AWAY": 6, "ON_LEAVE": 7, "OFFLINE": 8}
     rows.sort(key=lambda r: (order.get(r["code"], 9), str(r["user"])))

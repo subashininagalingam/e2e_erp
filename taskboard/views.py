@@ -62,8 +62,13 @@ def team_tasks(request):
         qs = Task.objects.exclude(assigned_to=user).select_related("assigned_by", "assigned_to")
         sub = "All tasks across the organisation."
     else:
-        qs = Task.objects.filter(Q(assigned_by=user) | Q(assigned_to__reports_to=user)).exclude(assigned_to=user).select_related("assigned_by", "assigned_to")
-        sub = "Tasks you allocated and tasks of the people who report to you."
+        dept = R.DEPARTMENT_HEADS.get(user.role)
+        if dept:  # Technical Lead: the whole technical department, not just one team
+            qs = Task.objects.filter(Q(assigned_by=user) | Q(assigned_to__reports_to=user) | Q(assigned_to__role__in=dept)).exclude(assigned_to=user).select_related("assigned_by", "assigned_to")
+            sub = "Tasks of everyone in the whole department (all teams), plus tasks you allocated."
+        else:
+            qs = Task.objects.filter(Q(assigned_by=user) | Q(assigned_to__reports_to=user)).exclude(assigned_to=user).select_related("assigned_by", "assigned_to")
+            sub = "Tasks you allocated and tasks of the people who report to you."
     member = request.GET.get("member")
     if member and member.isdigit():
         qs = qs.filter(assigned_to_id=int(member))

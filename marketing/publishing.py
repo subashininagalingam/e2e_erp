@@ -42,8 +42,8 @@ def schedule(content_id, user, when):
     content.status = ContentItem.SCHEDULED
     content.save()
     log_audit("MARKETING_SCHEDULED", actor=user, obj=content, new={"for": when.isoformat()})
-    _activity(user, "SCHEDULED", f"{user} scheduled '{content}' for {timezone.localtime(when):%d %b %H:%M}", content)
-    notify([content.created_by, content.assigned_to], f"Publishing scheduled: {content}", f"{content.get_platform_display()} on {timezone.localtime(when):%d %b %Y %H:%M}.", url=f"/marketing/content/{content.pk}/", kind="MARKETING")
+    _activity(user, "SCHEDULED", f"{user} scheduled '{content}' for {timezone.localtime(when):%d %b %I:%M %p}", content)
+    notify([content.created_by, content.assigned_to], f"Publishing scheduled: {content}", f"{content.get_platform_display()} on {timezone.localtime(when):%d %b %Y %I:%M %p}.", url=f"/marketing/content/{content.pk}/", kind="MARKETING")
     return rec
 
 
@@ -61,7 +61,7 @@ def reschedule(record_id, user, when):
     rec.content.status = ContentItem.SCHEDULED
     rec.content.save()
     log_audit("MARKETING_RESCHEDULED", actor=user, obj=rec.content, new={"for": when.isoformat()})
-    _activity(user, "SCHEDULED", f"{user} rescheduled '{rec.content}' to {timezone.localtime(when):%d %b %H:%M}", rec.content)
+    _activity(user, "SCHEDULED", f"{user} rescheduled '{rec.content}' to {timezone.localtime(when):%d %b %I:%M %p}", rec.content)
     return rec
 
 

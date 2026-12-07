@@ -11,7 +11,7 @@
     {% for n in items %}<li class="list-group-item d-flex gap-3 align-items-start {% if not n.is_read %}notif-unread{% endif %}">
       <span class="notif-icon"><i class="bi bi-{% if n.kind == 'TASK' %}list-task{% elif n.kind == 'LEAD' %}funnel{% elif n.kind == 'APPROVAL' %}patch-check{% elif n.kind == 'MARKETING' %}megaphone{% elif n.kind == 'HR' %}people{% else %}bell{% endif %}"></i></span>
       <div class="flex-grow-1"><a class="fw-semibold text-decoration-none" href="{% url 'core:notification_open' n.pk %}">{{ n.title }}</a>{% if not n.is_read %} <span class="badge bg-danger">new</span>{% endif %}
-        {% if n.message %}<div class="small text-muted">{{ n.message }}</div>{% endif %}<div class="small text-muted">{{ n.created_at|date:"d M Y, H:i" }} · {{ n.kind|title }}</div></div></li>{% endfor %}
+        {% if n.message %}<div class="small text-muted">{{ n.message }}</div>{% endif %}<div class="small text-muted">{{ n.created_at|date:"d M Y, h:i A" }} · {{ n.kind|title }}</div></div></li>{% endfor %}
   </ul>{% include "partials/_pagination.html" %}
   {% else %}<div class="empty-state"><i class="bi bi-bell-slash"></i>No notifications.</div>{% endif %}
 </div>

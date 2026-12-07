@@ -506,7 +506,10 @@ def set_presence(user, status, note=""):
     if status not in PRESENCE_LABELS:
         raise AttendanceError("Unknown status.")
     p = get_presence(user)
-    p.status, p.note, p.updated_at = status, (note or "").strip()[:100], timezone.now()
+    note = (note or "").strip()[:100]
+    if p.status == status and (p.note or "") == note:  # nothing changed: do not "update" the same status again
+        raise AttendanceError(f"Your status is already {PRESENCE_LABELS[status]}. Choose a different status (or change the note) to update it.")
+    p.status, p.note, p.updated_at = status, note, timezone.now()
     p.save()
     return p
 
@@ -590,7 +593,7 @@ def run_lunch_alerts(now=None):
 
 
 # ---------------------------------------------------------------------------- availability (Round 5)
-AVAILABILITY_LABELS = {"AVAILABLE": "Available", "BUSY": "Busy", "IN_MEETING": "In meeting", "ON_LEAVE": "On leave", "ON_DUTY": "On duty", "WFH": "Work from home",
+AVAILABILITY_LABELS = {"AVAILABLE": "Available", "BUSY": "Busy", "IN_MEETING": "In meeting", "ON_LEAVE": "On leave", "ON_DUTY": "On duty", "WFH": "Available · WFH",
                        "OFFLINE": "Offline", "AWAY": "Away", "DND": "Do not disturb"}
 
 
@@ -638,5 +641,6 @@ def availability_map(users, now=None):
             code, note = ("AWAY", note or "Away (idle)") if idle else ("AVAILABLE", note)
         else:
             code = "OFFLINE"
-        out[u.pk] = {"code": code, "label": AVAILABILITY_LABELS[code], "note": note, "since": a.first_in if a else None, "attendance": a}
+        wfh = checked_in and (a.work_mode == "WFH" or u.work_mode == "WFH" or u.pk in wfh_ids)  # working from home today (shown next to ANY status)
+        out[u.pk] = {"code": code, "label": AVAILABILITY_LABELS[code], "note": note, "since": a.first_in if a else None, "attendance": a, "wfh": bool(wfh)}
     return out

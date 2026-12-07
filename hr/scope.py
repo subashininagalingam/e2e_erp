@@ -16,9 +16,17 @@ def subordinate_ids(user, include_self=False):
     return seen
 
 
+def department_ids(user):
+    """Department heads (e.g. Technical Lead) see everyone in their whole department, whichever team lead those people report to."""
+    roles = R.DEPARTMENT_HEADS.get(user.role)
+    if not roles:
+        return set()
+    return set(User.objects.filter(role__in=roles, is_active=True).values_list("pk", flat=True)) - {user.pk}
+
+
 def teammate_ids(user):
     """Own team: yourself, your reporting person, people with the same reporting person / team, and everyone below you."""
-    ids = subordinate_ids(user, include_self=True)
+    ids = subordinate_ids(user, include_self=True) | department_ids(user)
     if user.reports_to_id:
         ids.add(user.reports_to_id)
         ids |= set(User.objects.filter(reports_to_id=user.reports_to_id, is_active=True).values_list("pk", flat=True))
@@ -40,4 +48,4 @@ def report_members(user):
     qs = User.objects.filter(is_active=True, role__in=R.STAFF, track_attendance=True)
     if user.role in R.HR_VIEWERS:
         return qs
-    return qs.filter(pk__in=subordinate_ids(user))
+    return qs.filter(pk__in=subordinate_ids(user) | department_ids(user))

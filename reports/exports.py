@@ -35,7 +35,7 @@ def _plain(v):
     if v is None:
         return ""
     if isinstance(v, (datetime, date)):
-        return v.isoformat() if isinstance(v, date) and not isinstance(v, datetime) else v.strftime("%Y-%m-%d %H:%M")
+        return v.isoformat() if isinstance(v, date) and not isinstance(v, datetime) else v.strftime("%Y-%m-%d %I:%M %p")
     return v
 
 
@@ -43,7 +43,7 @@ def to_csv(rep):
     buf = io.StringIO()
     w = csv.writer(buf)
     w.writerow([rep.title])
-    w.writerow([rep.subtitle, f"Generated {timezone.localtime():%Y-%m-%d %H:%M} IST", CONFIDENTIAL])
+    w.writerow([rep.subtitle, f"Generated {timezone.localtime():%Y-%m-%d %I:%M %p} IST", CONFIDENTIAL])
     w.writerow(rep.headers)
     for r in rep.rows:
         w.writerow([_csv_safe(_plain(c)) for c in r])
@@ -59,7 +59,7 @@ def to_csv(rep):
 def fill_sheet(ws, rep, org_name=""):
     ws.append([org_name or rep.title])
     ws.append([rep.title])
-    ws.append([f"{rep.subtitle}  |  Generated {timezone.localtime():%Y-%m-%d %H:%M} IST  |  {CONFIDENTIAL}"])
+    ws.append([f"{rep.subtitle}  |  Generated {timezone.localtime():%Y-%m-%d %I:%M %p} IST  |  {CONFIDENTIAL}"])
     ws.append([])
     ws.append(rep.headers)
     head_row = ws.max_row
@@ -99,7 +99,7 @@ def to_xlsx(reports, summary_rows=None, title="Report"):
         first.title = "Summary"
         first.append([org])
         first.append([title])
-        first.append([f"Generated {timezone.localtime():%Y-%m-%d %H:%M} IST  |  {CONFIDENTIAL}"])
+        first.append([f"Generated {timezone.localtime():%Y-%m-%d %I:%M %p} IST  |  {CONFIDENTIAL}"])
         first.append([])
         first.append(["Metric", "Value"])
         for c in first[5]:
@@ -138,7 +138,7 @@ def _story(rep, styles, org):
     body = ParagraphStyle("cell", parent=styles["Normal"], fontSize=7.5, leading=9)
     head = ParagraphStyle("hcell", parent=body, textColor=colors.white, fontName="Helvetica-Bold")
     s = [Paragraph(rep.title, ParagraphStyle("t", parent=styles["Title"], textColor=RED, alignment=0, fontSize=15)),
-         Paragraph(f"{brand_rl(org.org_name)} &nbsp;|&nbsp; {rep.subtitle} &nbsp;|&nbsp; Generated {timezone.localtime():%d %b %Y %H:%M} IST", styles["Normal"]),
+         Paragraph(f"{brand_rl(org.org_name)} &nbsp;|&nbsp; {rep.subtitle} &nbsp;|&nbsp; Generated {timezone.localtime():%d %b %Y %I:%M %p} IST", styles["Normal"]),
          Paragraph(CONFIDENTIAL, ParagraphStyle("conf", parent=styles["Normal"], textColor=colors.HexColor("#8a1c1c"), fontSize=8)), Spacer(1, 4 * mm)]
     rows = rep.rows[:PDF_MAX_ROWS]
     data = [[Paragraph(str(h), head) for h in rep.headers]]
@@ -170,7 +170,7 @@ def to_pdf(reports, summary_rows=None, title="Report"):
     story = []
     if summary_rows is not None:
         story += [Paragraph(title, ParagraphStyle("t", parent=styles["Title"], textColor=RED, alignment=0)),
-                  Paragraph(f"{brand_rl(org.org_name)} - generated {timezone.localtime():%d %b %Y %H:%M} IST", styles["Normal"]),
+                  Paragraph(f"{brand_rl(org.org_name)} - generated {timezone.localtime():%d %b %Y %I:%M %p} IST", styles["Normal"]),
                   Paragraph(CONFIDENTIAL, styles["Normal"]), Spacer(1, 6 * mm)]
         t = Table([["Metric", "Value"]] + [[k, str(v)] for k, v in summary_rows], colWidths=[120 * mm, 60 * mm])
         t.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, 0), GREEN), ("TEXTCOLOR", (0, 0), (-1, 0), colors.white), ("GRID", (0, 0), (-1, -1), 0.3, colors.grey),

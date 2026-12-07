@@ -221,3 +221,128 @@ class LeadSheetPhoneTests(ERPTestCase):
 
         for raw in (9876543210.0, "9876543210.0", "9.87654321E+9", 9876543210, "+91 98765 43210", "919876543210", "09876543210"):
             self.assertEqual(_clean_phone(raw), "9876543210", raw)
+
+
+class SidebarNoDuplicateTests(ERPTestCase):
+    def test_no_role_sees_the_same_link_twice(self):
+        from collections import Counter
+
+        from django.test import RequestFactory
+
+        from accounts.models import User
+        from core import roles as R
+        from core.context import erp_context
+
+        for role, _label in R.CHOICES:
+            u = User.objects.filter(role=role, is_active=True).first() or User.objects.create_user(username=f"nav_{role}", password="x", role=role, email=f"nav_{role}@example.com")
+            req = RequestFactory().get("/")
+            req.user, req.session = u, {}
+            items = [i for its in erp_context(req)["nav_sections"].values() for i in its]
+            urls = Counter(i["url"] for i in items)
+            labels = Counter(i["label"] for i in items)
+            self.assertEqual([k for k, v in urls.items() if v > 1], [], f"{role}: repeated url in sidebar")
+            self.assertEqual([k for k, v in labels.items() if v > 1], [], f"{role}: repeated label in sidebar")
+
+
+class TechnicalLeadDepartmentTests(ERPTestCase):
+    """Technical Lead = head of the whole technical department; Technical Team Lead = only their own team."""
+
+    def setUp(self):
+        from accounts.models import User
+        from core import roles as R
+        from core.utils import today
+        from taskboard.models import Task
+        from tests.base import PASSWORD
+
+        mk = lambda u, role, **kw: User.objects.create_user(u, f"{u}@example.com", PASSWORD, role=role, first_name=u.title(), **kw)  # noqa: E731
+        self.tech_lead = mk("techlead", R.TECH_LEAD)
+        self.ttl1 = mk("ttlone", R.TECH_TEAM_LEAD, reports_to=self.tech_lead)
+        self.ttl2 = mk("ttltwo", R.TECH_TEAM_LEAD, reports_to=self.tech_lead)
+        self.dev1 = mk("devone", R.DEVELOPER, reports_to=self.ttl1)
+        self.dev2 = mk("devtwo", R.DEVELOPER, reports_to=self.ttl2)
+        self.tester = mk("testerone", R.TESTER)
+        self.test_lead = mk("testlead", R.TEST_LEAD)
+        self.trainer_lead = mk("trainlead", R.TRAINER_LEAD)
+        self.trainer = mk("trainerone", R.TRAINER)
+        self.dme = mk("dmeperson", R.DME)
+        mkt = lambda who: Task.objects.create(title=f"task of {who.username}", assigned_to=who, assigned_by=self.manager, due_date=today(), priority="MEDIUM")  # noqa: E731
+        self.t_dev1, self.t_dev2, self.t_tester, self.t_dme = mkt(self.dev1), mkt(self.dev2), mkt(self.tester), mkt(self.dme)
+        self.t_tl, self.t_trl, self.t_tr = mkt(self.test_lead), mkt(self.trainer_lead), mkt(self.trainer)
+
+    def test_technical_lead_sees_every_technical_person_and_task(self):
+        from taskboard import services
+
+        self.client.force_login(self.tech_lead)
+        html = self.client.get("/tasks/team/").content.decode()
+        for t in (self.t_dev1, self.t_dev2):
+            self.assertIn(t.title, html)
+        for t in (self.t_dme, self.t_tester, self.t_tl, self.t_trl, self.t_tr):  # marketing, testing and trainer teams are not part of it
+            self.assertNotIn(t.title, html)
+            self.assertEqual(self.client.get(f"/tasks/{t.pk}/").status_code, 403)
+        self.assertEqual(self.client.get(f"/tasks/{self.t_dev2.pk}/").status_code, 200)
+        names = set(services.assignable_users(self.tech_lead).values_list("username", flat=True))
+        self.assertTrue({"ttlone", "ttltwo", "devone", "devtwo"} <= names)
+        self.assertFalse({"testerone", "testlead", "trainlead", "trainerone"} & names)
+
+    def test_technical_lead_availability_and_reports_cover_whole_department(self):
+        from hr import scope
+
+        ids = {u.pk for u in scope.visible_staff(self.tech_lead)}
+        self.assertTrue({self.dev1.pk, self.dev2.pk, self.ttl1.pk, self.ttl2.pk} <= ids)
+        self.assertFalse({self.dme.pk, self.tester.pk, self.test_lead.pk, self.trainer_lead.pk, self.trainer.pk} & ids)
+        self.assertTrue({self.dev1.pk, self.dev2.pk} <= {u.pk for u in scope.report_members(self.tech_lead)})
+
+    def test_technical_team_lead_still_sees_only_own_team(self):
+        self.client.force_login(self.ttl1)
+        html = self.client.get("/tasks/team/").content.decode()
+        self.assertIn(self.t_dev1.title, html)
+        self.assertNotIn(self.t_dev2.title, html)
+        self.assertEqual(self.client.get(f"/tasks/{self.t_dev2.pk}/").status_code, 403)
+
+
+class AvailabilityTests(ERPTestCase):
+    def test_same_status_is_not_updated_again(self):
+        from hr import services
+
+        services.set_presence(self.bde1, "BUSY", "in a call")
+        with self.assertRaises(services.AttendanceError):
+            services.set_presence(self.bde1, "BUSY", "in a call")
+        services.set_presence(self.bde1, "BUSY", "different note")  # a changed note is an update
+        services.set_presence(self.bde1, "ACTIVE", "")  # a changed status is an update
+        with self.assertRaises(services.AttendanceError):
+            services.set_presence(self.bde1, "ACTIVE", "")
+
+    def test_wfh_people_are_marked_wfh_and_office_people_are_not(self):
+        from hr import services
+
+        office, home = self.bde1, self.bde2
+        home.work_mode = "WFH"
+        home.save()
+        for u in (office, home):
+            services.check_in(u)
+        a = services.availability_map([office, home])
+        self.assertEqual((a[office.pk]["code"], a[office.pk]["wfh"]), ("AVAILABLE", False))
+        self.assertEqual((a[home.pk]["code"], a[home.pk]["wfh"], a[home.pk]["label"]), ("WFH", True, "Available · WFH"))
+        services.set_presence(home, "BUSY", "")
+        self.assertTrue(services.availability_map([home])[home.pk]["wfh"])  # still marked WFH while Busy
+
+    def test_every_status_has_its_own_colour(self):
+        import re
+
+        css = open("static/css/app.css", encoding="utf-8").read()
+        colours = {}
+        for code in ("AVAILABLE", "WFH", "ON_DUTY", "IN_MEETING", "AWAY", "BUSY", "DND", "ON_LEAVE", "OFFLINE"):
+            m = re.search(r"\.pres-%s\s*\{[^}]*?background:\s*(#[0-9a-fA-F]+)" % code, css)
+            self.assertTrue(m, code)
+            colours[code] = m.group(1).lower()
+        self.assertEqual(len(set(colours.values())), len(colours), colours)
+
+
+class StatusButtonTests(ERPTestCase):
+    def test_update_button_starts_disabled_on_both_status_forms(self):
+        self.client.force_login(self.bde1)
+        for url in ("/hr/team-status/", "/hr/me/"):
+            html = self.client.get(url).content.decode()
+            self.assertIn("data-presence-form", html, url)
+            self.assertRegex(html, r'type="submit" disabled title="Change your status or note to update"', url)
+        self.assertIn("data-presence-form", open("static/js/app.js", encoding="utf-8").read())

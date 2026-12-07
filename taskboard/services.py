@@ -23,9 +23,9 @@ def assignable_users(user):
     if user.role in (R.FOUNDER, R.MANAGER):
         return base.order_by("first_name", "username")
     if user.role in R.LEAD_TASK_TARGETS:  # every lead role: own reports (direct + indirect), teams they head, and their own line of work
-        from hr.scope import subordinate_ids
+        from hr.scope import department_ids, subordinate_ids
 
-        return base.filter(Q(pk__in=subordinate_ids(user)) | Q(reports_to=user) | Q(role__in=R.LEAD_TASK_TARGETS[user.role])).order_by("first_name", "username")
+        return base.filter(Q(pk__in=subordinate_ids(user)) | Q(pk__in=department_ids(user)) | Q(reports_to=user) | Q(role__in=R.LEAD_TASK_TARGETS[user.role])).order_by("first_name", "username")
     return base.filter(reports_to=user).order_by("first_name", "username")
 
 
@@ -35,6 +35,9 @@ def visible_tasks(user):
         return qs
     if user.role == R.MARKETING_LEAD:
         return qs.filter(Q(is_marketing=True) | Q(assigned_to=user) | Q(assigned_by=user) | Q(assigned_to__reports_to=user))
+    dept = R.DEPARTMENT_HEADS.get(user.role)
+    if dept:  # department head (Technical Lead): every task of the whole department
+        return qs.filter(Q(assigned_to=user) | Q(assigned_by=user) | Q(assigned_to__reports_to=user) | Q(assigned_to__role__in=dept))
     return qs.filter(Q(assigned_to=user) | Q(assigned_by=user) | Q(assigned_to__reports_to=user))
 
 

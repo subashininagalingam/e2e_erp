@@ -209,3 +209,17 @@
     var l = label(el); if (l && l.textContent.indexOf("*") === -1) window.e2eReqStar(el, true);
   });
 })();
+
+
+/* ---- "My status" forms: the Update button stays disabled until the status or the note actually differs from what is saved ---- */
+(function () {
+  document.querySelectorAll("form[data-presence-form]").forEach(function (form) {
+    var status = form.querySelector("[name=status]"), note = form.querySelector("[name=note]"), btn = form.querySelector("button[type=submit]");
+    if (!status || !note || !btn) return;
+    var s0 = status.value, n0 = (note.value || "").trim();
+    function sync() { btn.disabled = status.value === s0 && (note.value || "").trim() === n0; }
+    status.addEventListener("change", sync);
+    note.addEventListener("input", sync);
+    sync();
+  });
+})();

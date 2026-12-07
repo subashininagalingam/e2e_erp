@@ -79,7 +79,7 @@ def create_meeting(organizer, *, participants, repeat="NONE", repeat_until=None,
         made.append(m)
     first = made[0]
     log_audit("MEETING_CREATED", actor=organizer, obj=first, new={"title": first.title, "date": str(first.date), "occurrences": len(made)})
-    when = f"{first.date:%d %b %Y}, {first.start_time:%H:%M}-{first.end_time:%H:%M}" + (f" (repeats, {len(made)} sessions)" if len(made) > 1 else "")
+    when = f"{first.date:%d %b %Y}, {first.start_time:%I:%M %p}-{first.end_time:%I:%M %p}" + (f" (repeats, {len(made)} sessions)" if len(made) > 1 else "")
     transaction.on_commit(lambda: notify([u for u in participants if u.pk != organizer.pk], f"New meeting: {first.title}", when, url=f"/meetings/{first.pk}/", kind="MEETING", email=True, email_type="MEETING"))
     return made
 
@@ -109,7 +109,7 @@ def update_meeting(meeting, user, *, participants=None, **fields):
     log_audit("MEETING_UPDATED", actor=user, obj=meeting, new={"changed": sorted(changed)})
     audience = [i.user for i in meeting.invites.select_related("user") if i.user_id != user.pk]
     if changed or newly:
-        transaction.on_commit(lambda: notify(audience, f"Meeting updated: {meeting.title}", f"{meeting.date:%d %b %Y}, {meeting.start_time:%H:%M}-{meeting.end_time:%H:%M}", url=f"/meetings/{meeting.pk}/", kind="MEETING", email=True, email_type="MEETING"))
+        transaction.on_commit(lambda: notify(audience, f"Meeting updated: {meeting.title}", f"{meeting.date:%d %b %Y}, {meeting.start_time:%I:%M %p}-{meeting.end_time:%I:%M %p}", url=f"/meetings/{meeting.pk}/", kind="MEETING", email=True, email_type="MEETING"))
     return meeting
 
 
@@ -124,7 +124,7 @@ def cancel_meeting(meeting, user, reason=""):
     meeting.save(update_fields=["status", "cancel_reason", "updated_at"])
     log_audit("MEETING_CANCELLED", actor=user, obj=meeting, comment=reason)
     audience = [i.user for i in meeting.invites.select_related("user") if i.user_id != user.pk]
-    transaction.on_commit(lambda: notify(audience, f"Meeting cancelled: {meeting.title}", f"{meeting.date:%d %b %Y, %H:%M}" + (f" · {reason}" if reason else ""), url=f"/meetings/{meeting.pk}/", kind="MEETING", email=True, email_type="MEETING"))
+    transaction.on_commit(lambda: notify(audience, f"Meeting cancelled: {meeting.title}", f"{meeting.date:%d %b %Y, %I:%M %p}" + (f" · {reason}" if reason else ""), url=f"/meetings/{meeting.pk}/", kind="MEETING", email=True, email_type="MEETING"))
     return meeting
 
 
@@ -181,7 +181,7 @@ def send_reminders(now=None):
                     continue
                 people = [i.user for i in m.invites.select_related("user").exclude(response=MeetingParticipant.DECLINED)]
                 mins = max(int((m.starts_at - now).total_seconds() // 60), 0)
-                notify(people, f"Meeting {'starts in ' + str(mins) + ' min' if mins else 'is starting now'}: {m.title}", f"{m.start_time:%H:%M}-{m.end_time:%H:%M}" + (f" · {m.link}" if m.link else ""),
+                notify(people, f"Meeting {'starts in ' + str(mins) + ' min' if mins else 'is starting now'}: {m.title}", f"{m.start_time:%I:%M %p}-{m.end_time:%I:%M %p}" + (f" · {m.link}" if m.link else ""),
                        url=f"/meetings/{m.pk}/", kind="MEETING", email=False)
                 sent += 1
     for m in Meeting.objects.filter(status=Meeting.SCHEDULED, date__lte=local.date()):

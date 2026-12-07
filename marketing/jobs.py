@@ -33,7 +33,7 @@ def run_daily(on=None):
                         email_type="MARKETING_APPROVAL")
     # scheduled publishing that is due and not yet recorded
     for r in PublishingRecord.objects.filter(status=PublishingRecord.SCHEDULED, scheduled_for__lte=now).select_related("content", "content__assigned_to"):
-        n += notify([r.content.assigned_to, r.content.created_by], f"Time to publish: {r.content}", f"Scheduled for {timezone.localtime(r.scheduled_for):%d %b %H:%M} on {r.content.get_platform_display()}. Publish it, then record the URL or proof.",
+        n += notify([r.content.assigned_to, r.content.created_by], f"Time to publish: {r.content}", f"Scheduled for {timezone.localtime(r.scheduled_for):%d %b %I:%M %p} on {r.content.get_platform_display()}. Publish it, then record the URL or proof.",
                     url=f"/marketing/content/{r.content_id}/", kind="MARKETING", once_per_day=True)
     # daily report reminder (weekdays, after being asked once)
     if on.weekday() < 5:

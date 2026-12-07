@@ -7,7 +7,7 @@
   <div class="col-lg-8"><div class="card"><div class="card-head"><h2>Details</h2></div><div class="card-body-e2e"><dl class="kv">
     <dt>Amount</dt><dd><b>{{ e.amount|inr }}</b></dd><dt>Date</dt><dd>{{ e.expense_date|date:"d M Y" }}</dd><dt>Category</dt><dd>{{ e.category }}</dd>
     <dt>Payment method</dt><dd>{{ e.get_method_display }}</dd><dt>Paid by</dt><dd>{{ e.paid_by|default:"-" }}</dd><dt>Vendor / payee</dt><dd>{{ e.vendor|default:"-" }}</dd>
-    <dt>Reference</dt><dd>{{ e.reference|default:"-" }}</dd><dt>Reimbursable</dt><dd>{{ e.reimbursable|yesno:"Yes,No" }}</dd><dt>Submitted by</dt><dd>{{ e.submitted_by }} · {{ e.created_at|date:"d M Y H:i" }}</dd>
+    <dt>Reference</dt><dd>{{ e.reference|default:"-" }}</dd><dt>Reimbursable</dt><dd>{{ e.reimbursable|yesno:"Yes,No" }}</dd><dt>Submitted by</dt><dd>{{ e.submitted_by }} · {{ e.created_at|date:"d M Y h:i A" }}</dd>
     <dt>Manager reviewer</dt><dd>{{ e.manager_reviewer|default:"-" }}</dd><dt>Approved by</dt><dd>{{ e.approved_by|default:"-" }} {% if e.approval_date %}· {{ e.approval_date|date:"d M Y" }}{% endif %}</dd>
     <dt>Paid on</dt><dd>{{ e.paid_on|date:"d M Y"|default:"-" }}</dd><dt>Receipt</dt><dd>{% if e.receipt_id %}<a target="_blank" rel="noopener" href="{% url 'core:document' e.receipt_id %}"><i class="bi bi-paperclip"></i> View receipt</a>{% else %}none{% endif %}</dd>
     {% if e.notes %}<dt>Notes</dt><dd style="white-space:pre-line">{{ e.notes }}</dd>{% endif %}</dl>
@@ -21,7 +21,7 @@
       <p class="small text-muted">Confirm the money has actually left the account / cash box. This posts a cash outflow to the ledger.</p>
       <form method="post" action="{% url 'finance:expense_action' e.pk %}" data-confirm="Mark this expense as paid and post the outflow?">{% csrf_token %}<button class="btn btn-success w-100" name="decision" value="pay">Mark as paid</button></form></div></div>{% endif %}
     <div class="card"><div class="card-head"><h2>Approval history</h2></div><div class="card-body-e2e"><ul class="timeline mb-0">
-      {% for h in history %}<li class="{% if h.action == 'REJECT' %}rej{% endif %}"><b>{{ h.stage|title }} · {{ h.action|title }}</b>{% if h.comment %}<div>“{{ h.comment }}”</div>{% endif %}<small>{{ h.actor_label }} · {{ h.created_at|date:"d M Y H:i" }}</small></li>
+      {% for h in history %}<li class="{% if h.action == 'REJECT' %}rej{% endif %}"><b>{{ h.stage|title }} · {{ h.action|title }}</b>{% if h.comment %}<div>“{{ h.comment }}”</div>{% endif %}<small>{{ h.actor_label }} · {{ h.created_at|date:"d M Y h:i A" }}</small></li>
       {% empty %}<li><small class="text-muted">No actions yet.</small></li>{% endfor %}</ul></div></div>
   </div>
 </div>

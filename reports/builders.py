@@ -334,7 +334,7 @@ def approval_audit(ctx):
     qs = ApprovalRecord.objects.all()
     qs = qs.filter(created_at__date__gte=ctx.start) if ctx.start else qs
     qs = qs.filter(created_at__date__lte=ctx.end) if ctx.end else qs
-    rows = [[a.created_at.strftime("%Y-%m-%d %H:%M"), a.object_type, a.object_label, a.stage, a.action, f"{a.from_status} -> {a.to_status}", a.actor_label, a.comment[:120]]
+    rows = [[a.created_at.strftime("%Y-%m-%d %I:%M %p"), a.object_type, a.object_label, a.stage, a.action, f"{a.from_status} -> {a.to_status}", a.actor_label, a.comment[:120]]
             for a in qs.order_by("created_at", "id")]
     return ReportResult("Approval Audit Report", ["When", "Object", "Reference", "Stage", "Action", "Status change", "By", "Comment"], rows, None, set(), [], _label(ctx))
 

@@ -43,8 +43,8 @@
     </div></div>
     <div class="card mb-3" data-aos="fade-up"><div class="card-head"><h2>Publishing</h2></div><div class="card-body-e2e">
       <div class="small mb-2"><i class="bi bi-plug"></i> {{ integration.label }}</div>
-      {% for r in records %}<div class="border rounded p-2 mb-2"><div class="d-flex justify-content-between"><b>{{ r.scheduled_for|date:"d M Y H:i" }}</b><span class="badge bg-{% if r.status == 'PUBLISHED' %}success{% elif r.status == 'SCHEDULED' %}primary{% elif r.status == 'FAILED' %}danger{% else %}secondary{% endif %}">{{ r.get_status_display }}</span></div>
-        {% if r.status == 'PUBLISHED' %}<div class="small">Recorded {{ r.published_at|date:"d M H:i" }} by {{ r.published_by }} ({{ r.get_method_display|default:r.method }}){% if r.published_url %} · <a href="{{ r.published_url }}" target="_blank" rel="noopener">link</a>{% endif %}{% if r.proof_id %} · <a href="{% url 'marketing:file' r.proof_id %}">proof</a>{% endif %}</div>{% endif %}
+      {% for r in records %}<div class="border rounded p-2 mb-2"><div class="d-flex justify-content-between"><b>{{ r.scheduled_for|date:"d M Y h:i A" }}</b><span class="badge bg-{% if r.status == 'PUBLISHED' %}success{% elif r.status == 'SCHEDULED' %}primary{% elif r.status == 'FAILED' %}danger{% else %}secondary{% endif %}">{{ r.get_status_display }}</span></div>
+        {% if r.status == 'PUBLISHED' %}<div class="small">Recorded {{ r.published_at|date:"d M h:i A" }} by {{ r.published_by }} ({{ r.get_method_display|default:r.method }}){% if r.published_url %} · <a href="{{ r.published_url }}" target="_blank" rel="noopener">link</a>{% endif %}{% if r.proof_id %} · <a href="{% url 'marketing:file' r.proof_id %}">proof</a>{% endif %}</div>{% endif %}
         {% if r.failure_reason %}<div class="small text-danger">{{ r.failure_reason }}</div>{% endif %}
         {% if can_publish and r.status == 'SCHEDULED' or can_publish and r.status == 'FAILED' %}
         <form method="post" action="{% url 'marketing:publish_done' r.pk %}" enctype="multipart/form-data" class="mt-2">{% csrf_token %}<div class="row g-2"><div class="col-12">{{ published_form.published_url }}</div><div class="col-12">{{ published_form.proof }}</div><div class="col-12"><button class="btn btn-sm btn-success" type="submit">I published it - record it</button></div></div></form>
@@ -55,7 +55,7 @@
       {% if can_publish and item.status == 'APPROVED' %}<form method="post" action="{% url 'marketing:publish_schedule' item.pk %}" class="d-flex gap-1">{% csrf_token %}{{ schedule_form.when }}<button class="btn btn-sm btn-primary" type="submit">Schedule</button></form>
       {% elif item.status != 'APPROVED' and not records %}<div class="small text-muted">Only fully approved content can be scheduled or published.</div>{% endif %}
     </div></div>
-    <div class="card" data-aos="fade-up"><div class="card-head"><h2>Activity</h2></div><ul class="list-group list-group-flush">{% for a in activities %}<li class="list-group-item small">{{ a.text }}<div class="text-muted">{{ a.created_at|date:"d M H:i" }}</div></li>{% empty %}<li class="list-group-item text-muted small">No activity yet.</li>{% endfor %}</ul></div>
+    <div class="card" data-aos="fade-up"><div class="card-head"><h2>Activity</h2></div><ul class="list-group list-group-flush">{% for a in activities %}<li class="list-group-item small">{{ a.text }}<div class="text-muted">{{ a.created_at|date:"d M h:i A" }}</div></li>{% empty %}<li class="list-group-item text-muted small">No activity yet.</li>{% endfor %}</ul></div>
   </div>
 </div>
 {% endblock %}
