@@ -4,7 +4,11 @@
 <div class="page-head"><div><h1>Team performance report</h1><p class="text-muted">{{ label }} · {{ start|date:"d M" }} – {{ end|date:"d M Y" }}. Built from attendance, tasks and role activity.</p></div>
   <div class="actions"><a class="btn btn-outline-secondary" href="?period={{ kind }}&date={{ prev|date:'Y-m-d' }}{% if lead %}&lead={{ lead }}{% endif %}"><i class="bi bi-chevron-left"></i></a>
     <a class="btn btn-outline-secondary {% if is_current %}disabled{% endif %}" href="?period={{ kind }}&date={{ next|date:'Y-m-d' }}{% if lead %}&lead={{ lead }}{% endif %}"><i class="bi bi-chevron-right"></i></a>
-    <a class="btn btn-outline-primary" href="?period={{ kind }}&date={{ start|date:'Y-m-d' }}&export=csv{% if lead %}&lead={{ lead }}{% endif %}"><i class="bi bi-download"></i> CSV</a></div></div>
+    <div class="dropdown d-inline-block"><button class="btn btn-outline-primary dropdown-toggle" type="button" data-bs-toggle="dropdown"><i class="bi bi-download"></i> Download</button>
+      <ul class="dropdown-menu dropdown-menu-end">
+        <li><a class="dropdown-item" href="?period={{ kind }}&date={{ start|date:'Y-m-d' }}&export=csv{% if lead %}&lead={{ lead }}{% endif %}"><i class="bi bi-calendar-check"></i> Attendance &amp; performance (CSV)</a></li>
+        <li><a class="dropdown-item" href="?period={{ kind }}&date={{ start|date:'Y-m-d' }}&export=tasks{% if lead %}&lead={{ lead }}{% endif %}"><i class="bi bi-list-task"></i> Team tasks (CSV)</a></li>
+      </ul></div></div></div>
 <form method="get" class="card filter-bar"><div class="row g-2 align-items-end">
   <div class="col-6 col-md-3"><label class="form-label small text-muted mb-1">Report</label><select class="form-select" name="period"><option value="week" {% if kind == 'week' %}selected{% endif %}>Weekly</option><option value="month" {% if kind == 'month' %}selected{% endif %}>Monthly</option></select></div>
   <div class="col-6 col-md-3"><label class="form-label small text-muted mb-1">Any date in the period</label><input class="form-control" type="date" name="date" value="{{ start|date:'Y-m-d' }}"></div>

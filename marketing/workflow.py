@@ -49,11 +49,12 @@ def _activity(actor, verb, text, subject):
 # ---------------------------------------------------------------------------------------------- chain definition
 def required_stages(subject):
     cfg = MarketingSettings.load()
-    role = subject.created_by.role if subject.created_by else ""
+    # every role the creator's ACCOUNT holds counts (a person with Team Lead + Marketing Team Lead cannot review their own work in either stage)
+    held = subject.created_by.role_set if subject.created_by else set()
     stages = []
-    if cfg.require_team_lead and role not in (R.TEAM_LEAD, R.MARKETING_LEAD):
+    if cfg.require_team_lead and not held & {R.TEAM_LEAD, R.MARKETING_LEAD}:
         stages.append("TEAM_LEAD")
-    if cfg.require_marketing_lead and role != R.MARKETING_LEAD:
+    if cfg.require_marketing_lead and R.MARKETING_LEAD not in held:
         stages.append("MARKETING_LEAD")
     return stages + list(REQUIRED_STAGES)
 

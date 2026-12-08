@@ -59,10 +59,12 @@
       {% include "hr/_clock_buttons.html" with s=att %}
     </div>
     {% endif %}
-    <div class="dropdown">
+    <div class="dropdown" data-notif-poll="{% url 'core:notifications_poll' %}">
       <button class="btn btn-sm btn-light border position-relative bell-btn" data-bs-toggle="dropdown" aria-label="Notifications"><i class="bi bi-bell"></i>{% if unread_count %}<span class="bell-dot">{% if unread_count > 9 %}9+{% else %}{{ unread_count }}{% endif %}</span>{% endif %}</button>
       <div class="dropdown-menu dropdown-menu-end p-0 notif-menu">
-        <div class="d-flex justify-content-between align-items-center px-3 py-2 border-bottom"><b>Notifications</b><a class="small" href="{% url 'core:notifications' %}">See all</a></div>
+        <div class="d-flex justify-content-between align-items-center px-3 py-2 border-bottom"><b>Notifications</b><span class="d-flex align-items-center gap-2"><button type="button" class="btn btn-sm btn-link p-0 notif-sound-toggle" title="Notification sound on/off" aria-label="Notification sound"><i class="bi bi-volume-up"></i></button><a class="small" href="{% url 'core:notifications' %}">See all</a></span></div>
+        <div class="px-3 py-1 border-bottom small"><button type="button" class="btn btn-link btn-sm p-0 notif-test" onclick="event.stopPropagation(); window.e2eTestChime && window.e2eTestChime();"><i class="bi bi-music-note-beamed"></i> Test sound</button>
+          <button type="button" class="btn btn-link btn-sm p-0 ms-3 d-none notif-push-btn" onclick="event.stopPropagation();"><i class="bi bi-phone-vibrate"></i> <span>Enable alerts on this device</span></button></div>
         {% for n in recent_notifications %}<a class="dropdown-item notif-item" href="{% url 'core:notification_open' n.pk %}"><div class="fw-semibold small">{{ n.title }}</div><div class="small text-muted text-wrap">{{ n.message|truncatechars:90 }}</div><div class="text-muted" style="font-size:.68rem">{{ n.created_at|timesince }} ago</div></a>
         {% empty %}<div class="px-3 py-3 small text-muted">You are all caught up.</div>{% endfor %}
       </div>

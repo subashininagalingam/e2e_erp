@@ -236,6 +236,25 @@ def notification_open(request, pk):
 
 
 @login_required
+def notifications_poll(request):
+    """Tiny JSON feed used by the header bell: unread count plus anything newer than ?after=<id> (drives the notification sound / pop-up)."""
+    from django.http import JsonResponse
+
+    mine = Notification.objects.filter(user=request.user)
+    unread = mine.filter(read_at__isnull=True)
+    latest = mine.order_by("-id").values_list("id", flat=True).first() or 0
+    try:
+        after = int(request.GET["after"]) if "after" in request.GET else None
+    except ValueError:
+        after = None
+    items = []
+    if after is not None:  # no ?after= means "just tell me where things stand" (first call after a page load: no sound)
+        for n in reversed(list(unread.filter(id__gt=after).order_by("-id")[:5])):
+            items.append({"id": n.id, "title": n.title, "message": n.message[:140], "url": f"/notifications/{n.id}/open/"})
+    return JsonResponse({"unread": unread.count(), "latest": latest, "items": items})
+
+
+@login_required
 @require_POST
 def notifications_read_all(request):
     n = mark_all_read(request.user)
@@ -271,3 +290,65 @@ def change_decide(request, pk):
             ChangeRequest.objects.filter(pk=cr.pk, status=ChangeRequest.PENDING).update(status=ChangeRequest.FAILED, result=str(e)[:300], decided_by=request.user, decided_at=timezone.now())
         messages.error(request, str(e))
     return redirect("core:changes")
+
+
+# ------------------------------------------------------------------ Web Push (notifications with the site closed)
+def service_worker(request):
+    """Served from the site root so it can control the whole app (a worker under /static/ could not)."""
+    from pathlib import Path
+
+    from django.http import HttpResponse
+
+    body = (Path(__file__).resolve().parent.parent / "static" / "js" / "sw.js").read_text(encoding="utf-8")
+    resp = HttpResponse(body, content_type="application/javascript")
+    resp["Cache-Control"] = "no-cache"
+    resp["Service-Worker-Allowed"] = "/"
+    return resp
+
+
+@login_required
+@require_POST
+def push_subscribe(request):
+    import json
+
+    from django.http import JsonResponse
+
+    from .models import PushSubscription
+
+    try:
+        data = json.loads(request.body or b"{}")
+        endpoint, keys = data["endpoint"], data["keys"]
+        p256dh, auth = keys["p256dh"], keys["auth"]
+    except (ValueError, KeyError, TypeError):
+        return JsonResponse({"ok": False, "error": "Bad subscription"}, status=400)
+    if not str(endpoint).startswith("https://") or len(endpoint) > 600:
+        return JsonResponse({"ok": False, "error": "Bad endpoint"}, status=400)
+    PushSubscription.objects.update_or_create(endpoint=endpoint, defaults={"user": request.user, "p256dh": p256dh[:200], "auth": auth[:100],
+                                                                          "user_agent": request.META.get("HTTP_USER_AGENT", "")[:200]})
+    return JsonResponse({"ok": True})
+
+
+@login_required
+@require_POST
+def push_unsubscribe(request):
+    import json
+
+    from django.http import JsonResponse
+
+    from .models import PushSubscription
+
+    try:
+        endpoint = json.loads(request.body or b"{}").get("endpoint", "")
+    except ValueError:
+        endpoint = ""
+    PushSubscription.objects.filter(user=request.user, endpoint=endpoint).delete()
+    return JsonResponse({"ok": True})
+
+
+@login_required
+def push_key(request):
+    from django.http import JsonResponse
+
+    from . import push
+
+    return JsonResponse({"enabled": push.configured(), "key": push.public_key() if push.configured() else ""})

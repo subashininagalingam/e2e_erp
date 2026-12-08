@@ -5,10 +5,10 @@
     <button class="btn btn-success {% if big %}btn-lg{% else %}btn-sm{% endif %}" type="submit"><i class="bi bi-box-arrow-in-right"></i> {% if s.state == 'OUT' %}Check in again{% else %}Check in{% endif %}</button></form>
 {% else %}
   {% if s.state == 'LUNCH' %}
-  <form method="post" action="{% url 'hr:lunch_end' %}" class="d-inline" data-no-loading>{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+  <form method="post" action="{% url 'hr:lunch_end' %}" class="d-inline" data-no-loading data-confirm-title="End lunch break?" data-confirm="Your lunch timer stops and you go back to working." data-confirm-ok="Yes, end lunch" data-confirm-icon="play-circle" data-confirm-tone="success">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
     <button class="btn btn-warning {% if big %}btn-lg{% else %}btn-sm{% endif %}" type="submit"><i class="bi bi-play-circle"></i> End lunch</button></form>
   {% elif s.can_lunch %}
-  <form method="post" action="{% url 'hr:lunch_start' %}" class="d-inline" data-no-loading>{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+  <form method="post" action="{% url 'hr:lunch_start' %}" class="d-inline" data-no-loading data-confirm-title="Start lunch break?" data-confirm="Your lunch timer starts immediately and cannot be undone." data-confirm-ok="Yes, start lunch" data-confirm-icon="cup-hot" data-confirm-tone="warning">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
     <button class="btn btn-outline-warning {% if big %}btn-lg{% else %}btn-sm{% endif %}" type="submit"><i class="bi bi-cup-hot"></i> Lunch</button></form>
   {% endif %}
   <form method="post" action="{% url 'hr:check_out' %}" class="d-inline" data-no-loading {% if s.work_mode != 'WFH' %}data-geo{% endif %}>{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><input type="hidden" name="lat"><input type="hidden" name="lng"><input type="hidden" name="acc">

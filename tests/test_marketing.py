@@ -94,6 +94,17 @@ class ApprovalChainTests(MarketingBase):
         self.assertEqual(item.status, "APPROVED")
         self.assertTrue(item.is_fully_approved())
 
+    def test_creator_holding_team_lead_and_marketing_lead_can_submit_without_other_marketing_lead(self):
+        """Primary role Team Lead + extra Marketing Lead: both review stages are theirs, so nobody else is needed for them (only Manager, Founder)."""
+        self.dme.set_extra_roles([R.MARKETING_LEAD])
+        self.dme.save()
+        self.ml.is_active = False
+        self.ml.save()
+        item = self.content(creator=self.dme)
+        workflow.submit(item, self.dme)
+        item.refresh_from_db()
+        self.assertEqual([s.stage for s in item.approval_steps.all()], ["MANAGER", "FOUNDER"])
+
     def test_stages_cannot_be_skipped(self):
         item = self.content()
         workflow.submit(item, self.dme)

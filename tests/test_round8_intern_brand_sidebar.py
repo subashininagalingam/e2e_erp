@@ -412,3 +412,106 @@ class ApprovalHistoryAndCorrectionDateTests(_HRBase):
         html = b.client.get("/hr/approvals/?tab=history").content.decode()
         self.assertIn("ok verified", html)
         self.assertIn("HR: Approved", html)
+
+
+class LunchConfirmTests(_HRBase):
+    def test_lunch_buttons_ask_for_confirmation(self):
+        self.login(self.emp)
+        self.client.post("/hr/check-in/")
+        page = self.client.get("/hr/me/").content.decode()
+        self.assertIn("Start lunch break?", page)
+        self.client.post("/hr/lunch/start/")
+        self.assertIn("End lunch break?", self.client.get("/hr/me/").content.decode())
+
+
+class NotificationPollTests(ERPTestCase):
+    def test_poll_returns_only_new_unread_items_for_me(self):
+        from core.models import Notification
+
+        me, other = self.founder, self.hr if hasattr(self, "hr") else None
+        old = Notification.objects.create(user=me, title="Old one")
+        self.login(me)
+        first = self.client.get("/notifications/poll/").json()  # no ?after= -> baseline only, never "new" items
+        self.assertEqual(first["latest"], old.id)
+        self.assertEqual(first["items"], [])
+        new = Notification.objects.create(user=me, title="Fresh task", message="Do it")
+        if other:
+            Notification.objects.create(user=other, title="Not mine")
+        data = self.client.get(f"/notifications/poll/?after={old.id}").json()
+        self.assertEqual([i["title"] for i in data["items"]], ["Fresh task"])
+        self.assertEqual(data["unread"], 2)
+        self.assertTrue(data["items"][0]["url"].endswith(f"/{new.id}/open/"))
+        self.assertIn("data-notif-poll", self.client.get("/").content.decode())
+
+    def test_poll_after_zero_still_reports_items_when_inbox_was_empty(self):
+        from core.models import Notification
+
+        self.login(self.founder)
+        self.assertEqual(self.client.get("/notifications/poll/").json()["latest"], 0)
+        Notification.objects.create(user=self.founder, title="First ever")
+        self.assertEqual(len(self.client.get("/notifications/poll/?after=0").json()["items"]), 1)
+
+    def test_poll_requires_login(self):
+        self.client.logout()
+        self.assertEqual(self.client.get("/notifications/poll/").status_code, 302)
+
+
+class WebPushTests(ERPTestCase):
+    SUB = {"endpoint": "https://fcm.googleapis.com/fcm/send/abc123", "keys": {"p256dh": "BPk", "auth": "xyz"}}
+
+    def post(self, path, data):
+        import json
+
+        return self.client.post(path, json.dumps(data), content_type="application/json")
+
+    def test_service_worker_served_from_root_without_login(self):
+        self.client.logout()
+        r = self.client.get("/sw.js")
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("javascript", r["Content-Type"])
+        self.assertEqual(r["Service-Worker-Allowed"], "/")
+        self.assertIn(b"showNotification", r.content)
+
+    def test_subscribe_replace_and_unsubscribe(self):
+        from core.models import PushSubscription
+
+        self.login(self.founder)
+        self.assertEqual(self.post("/push/subscribe/", self.SUB).status_code, 200)
+        self.post("/push/subscribe/", self.SUB)  # same phone again -> still one row
+        self.assertEqual(PushSubscription.objects.filter(user=self.founder).count(), 1)
+        self.assertEqual(self.post("/push/subscribe/", {"endpoint": "http://insecure", "keys": {"p256dh": "a", "auth": "b"}}).status_code, 400)
+        self.assertEqual(self.post("/push/subscribe/", {"nope": 1}).status_code, 400)
+        self.post("/push/unsubscribe/", {"endpoint": self.SUB["endpoint"]})
+        self.assertFalse(PushSubscription.objects.exists())
+
+    def test_notify_pushes_only_to_the_recipients_devices_when_configured(self):
+        from unittest import mock
+
+        import os
+
+        from core.models import PushSubscription
+        from core.notifications import notify
+
+        PushSubscription.objects.create(user=self.founder, endpoint=self.SUB["endpoint"], p256dh="k", auth="a")
+        other = User.objects.create_user("pushother", "po@example.com", PASSWORD, role=R.EMPLOYEE)
+        PushSubscription.objects.create(user=other, endpoint="https://x.example/other", p256dh="k", auth="a")
+        with mock.patch.dict(os.environ, {"VAPID_PUBLIC_KEY": "pub", "VAPID_PRIVATE_KEY": "priv"}), mock.patch("core.push._send_one") as sent:
+            with self.captureOnCommitCallbacks(execute=True):
+                notify(self.founder, "New task", "Please check", url="/tasks/")
+        self.assertEqual(sent.call_count, 1)
+        self.assertEqual(sent.call_args[0][0].user_id, self.founder.pk)
+        self.assertIn("New task", sent.call_args[0][1])
+
+    def test_without_vapid_keys_nothing_is_sent_and_key_endpoint_says_disabled(self):
+        from unittest import mock
+
+        from core.models import PushSubscription
+        from core.notifications import notify
+
+        PushSubscription.objects.create(user=self.founder, endpoint=self.SUB["endpoint"], p256dh="k", auth="a")
+        with mock.patch("core.push._send_one") as sent:
+            with self.captureOnCommitCallbacks(execute=True):
+                notify(self.founder, "x")
+        sent.assert_not_called()
+        self.login(self.founder)
+        self.assertFalse(self.client.get("/push/key/").json()["enabled"])

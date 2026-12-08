@@ -180,6 +180,35 @@ def team_status(request):
 report_viewers = role_required(*R.REPORT_VIEWERS)
 
 
+def _team_tasks_csv(request, members, kind, start, end):
+    """Task-level download for the same teammates and period as the on-screen report (tasks due in the period, or completed in it)."""
+    from django.db.models import Q
+
+    from taskboard.models import Task
+
+    qs = (Task.objects.filter(assigned_to__in=members).filter(Q(due_date__gte=start, due_date__lte=end) | Q(completed_at__date__gte=start, completed_at__date__lte=end))
+          .select_related("assigned_to", "assigned_by").order_by("assigned_to__first_name", "assigned_to__username", "due_date", "pk"))
+    resp = HttpResponse(content_type="text/csv")
+    resp["Content-Disposition"] = f'attachment; filename="team_tasks_{kind}_{start}.csv"'
+    w = csv.writer(resp)
+    w.writerow(["Employee ID", "Teammate", "Role", "Task", "Assigned by", "Priority", "Status", "Progress %", "Start date", "Due date", "Completed on", "On time?", "Days overdue", "Created on"])
+    t = today()
+    for tk in qs:
+        done_day = timezone.localtime(tk.completed_at).date() if tk.completed_at else None
+        if tk.status == Task.DONE and done_day and tk.due_date:
+            on_time, late_days = ("Yes" if done_day <= tk.due_date else "No"), max((done_day - tk.due_date).days, 0)
+        elif tk.status in Task.OPEN and tk.due_date and tk.due_date < t:
+            on_time, late_days = "Overdue", (t - tk.due_date).days
+        else:
+            on_time, late_days = "", 0
+        u = tk.assigned_to
+        w.writerow([u.employee_code, str(u), u.get_role_display(), tk.title, str(tk.assigned_by), tk.get_priority_display(), tk.get_status_display(), tk.progress,
+                    tk.start_date.strftime("%d %b %Y") if tk.start_date else "", tk.due_date.strftime("%d %b %Y") if tk.due_date else "",
+                    f"{timezone.localtime(tk.completed_at):%d %b %Y, %I:%M %p}" if tk.completed_at else "", on_time, late_days, f"{timezone.localtime(tk.created_at):%d %b %Y}"])
+    log_audit("TEAM_TASKS_EXPORTED", request=request, comment=f"{kind} {start}")
+    return resp
+
+
 @report_viewers
 def team_report(request):
     kind = "month" if request.GET.get("period") == "month" else "week"
@@ -192,6 +221,8 @@ def team_report(request):
     lead = request.GET.get("lead") or ""
     if request.user.role in R.HR_VIEWERS and lead.isdigit():
         members = members.filter(pk__in=scope.subordinate_ids(get_object_or_404(User, pk=int(lead))))
+    if request.GET.get("export") == "tasks":
+        return _team_tasks_csv(request, members, kind, start, end)
     rows = teamreport.build(list(members), start, end)
     if request.GET.get("export") == "csv":
         resp = HttpResponse(content_type="text/csv")

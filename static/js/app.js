@@ -37,9 +37,40 @@
   // Toast notifications for Django messages
   document.querySelectorAll(".toast").forEach(function (el) { new bootstrap.Toast(el, { delay: el.classList.contains("text-bg-danger") ? 9000 : 5000 }).show(); });
   // Confirmation dialog for destructive / irreversible actions: <form data-confirm="Are you sure?">
+  // Designed confirmation popup (Bootstrap modal). Optional attributes on the form: data-confirm-title, data-confirm-ok (button text),
+  // data-confirm-icon (bootstrap-icons name), data-confirm-tone (warning | danger | success | primary).
+  function e2eConfirmModal() {
+    var el = document.getElementById("e2eConfirm");
+    if (el) return el;
+    el = document.createElement("div");
+    el.id = "e2eConfirm"; el.className = "modal fade e2e-confirm"; el.tabIndex = -1; el.setAttribute("aria-hidden", "true");
+    el.innerHTML = '<div class="modal-dialog modal-dialog-centered"><div class="modal-content"><div class="modal-body text-center">' +
+      '<div class="e2e-confirm-icon"><i class="bi"></i></div><h5 class="e2e-confirm-title"></h5><p class="e2e-confirm-text text-muted mb-0"></p></div>' +
+      '<div class="modal-footer justify-content-center"><button type="button" class="btn btn-outline-secondary e2e-confirm-no" data-bs-dismiss="modal">Cancel</button>' +
+      '<button type="button" class="btn e2e-confirm-yes"></button></div></div></div>';
+    document.body.appendChild(el);
+    return el;
+  }
+  function e2eAskConfirm(f, submitter) {
+    var el = e2eConfirmModal(), tone = f.getAttribute("data-confirm-tone") || (/delete|remove|reject|purge|permanent/i.test(f.getAttribute("data-confirm")) ? "danger" : "warning");
+    el.querySelector(".e2e-confirm-icon").className = "e2e-confirm-icon tone-" + tone;
+    el.querySelector(".e2e-confirm-icon i").className = "bi bi-" + (f.getAttribute("data-confirm-icon") || (tone === "danger" ? "exclamation-octagon" : "question-circle"));
+    el.querySelector(".e2e-confirm-title").textContent = f.getAttribute("data-confirm-title") || "Please confirm";
+    el.querySelector(".e2e-confirm-text").textContent = f.getAttribute("data-confirm");
+    var yes = el.querySelector(".e2e-confirm-yes");
+    yes.className = "btn e2e-confirm-yes btn-" + (tone === "danger" ? "danger" : tone === "success" ? "success" : tone === "primary" ? "primary" : "warning");
+    yes.textContent = f.getAttribute("data-confirm-ok") || "Yes, continue";
+    var modal = bootstrap.Modal.getOrCreateInstance(el);
+    yes.onclick = function () {
+      f.setAttribute("data-confirmed", "1"); modal.hide();
+      if (f.requestSubmit) { try { f.requestSubmit(submitter || undefined); return; } catch (err) { /* fall through */ } }
+      f.submit();
+    };
+    modal.show();
+  }
   document.addEventListener("submit", function (e) {
     var f = e.target, msg = f.getAttribute("data-confirm");
-    if (msg && !window.confirm(msg)) { e.preventDefault(); return; }
+    if (msg && f.getAttribute("data-confirmed") !== "1") { e.preventDefault(); e2eAskConfirm(f, e.submitter); return; }
     // loading state + double-submit protection
     var btn = e.submitter || f.querySelector("button[type=submit]");
     if (btn && !f.hasAttribute("data-no-loading")) {
@@ -222,4 +253,88 @@
     note.addEventListener("input", sync);
     sync();
   });
+})();
+
+
+/* ---- Notification sound: the header bell polls for new notifications; a new one plays a chime, vibrates (phones), shows a pop-up and updates the badge ---- */
+(function () {
+  var root = document.querySelector("[data-notif-poll]");
+  if (!root) return;
+  var url = root.getAttribute("data-notif-poll"), lastId = null, baseTitle = document.title, ctx = null, busy = false;
+  function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
+  function soundOn() { return store("e2eNotifSound") !== "off"; }
+  function paintToggle() {
+    var b = root.querySelector(".notif-sound-toggle i"); if (b) b.className = "bi " + (soundOn() ? "bi-volume-up" : "bi-volume-mute");
+  }
+  paintToggle();
+  var tg = root.querySelector(".notif-sound-toggle");
+  if (tg) tg.addEventListener("click", function (e) {
+    e.stopPropagation(); store("e2eNotifSound", soundOn() ? "off" : "on"); paintToggle(); if (soundOn()) chime(true);
+  });
+  // Browsers only allow sound after the person has touched the page once; unlock on the first tap / key press.
+  function unlock() {
+    try { ctx = ctx || new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state === "suspended") ctx.resume(); } catch (e) { ctx = null; }
+  }
+  ["pointerdown", "keydown", "touchstart"].forEach(function (ev) { document.addEventListener(ev, unlock, { once: false, passive: true }); });
+  function tone(freq, start, dur, vol) {
+    var o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = "sine"; o.frequency.value = freq; o.connect(g); g.connect(ctx.destination);
+    var t = ctx.currentTime + start;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.start(t); o.stop(t + dur + 0.05);
+  }
+  var pending = false;
+  function chime(force) {
+    if (!force && !soundOn()) return;
+    unlock();
+    if (!ctx || ctx.state !== "running") { pending = true; return; }   // browser still blocks sound: play it on the very next tap / key press
+    pending = false;
+    tone(880, 0, 0.35, 0.35); tone(1318.5, 0.16, 0.5, 0.3);   // soft two-note "ding-ding", like a phone app
+  }
+  ["pointerdown", "keydown", "touchstart"].forEach(function (ev) {
+    document.addEventListener(ev, function () { if (pending) setTimeout(function () { chime(); }, 60); }, { passive: true });
+  });
+  window.e2eTestChime = function () { chime(true); return ctx ? ctx.state : "no-audio"; };
+  function setBadge(n) {
+    var btn = root.querySelector(".bell-btn"), dot = btn.querySelector(".bell-dot");
+    if (!n) { if (dot) dot.remove(); document.title = baseTitle; return; }
+    if (!dot) { dot = document.createElement("span"); dot.className = "bell-dot"; btn.appendChild(dot); }
+    dot.textContent = n > 9 ? "9+" : n;
+    if (document.hidden) document.title = "(" + n + ") " + baseTitle;
+  }
+  function esc(t) { var d = document.createElement("div"); d.textContent = t || ""; return d.innerHTML; }
+  function popup(it) {
+    var host = document.getElementById("e2eNotifStack");
+    if (!host) { host = document.createElement("div"); host.id = "e2eNotifStack"; document.body.appendChild(host); }
+    var a = document.createElement("a"); a.className = "e2e-notif-pop"; a.href = it.url;
+    a.innerHTML = '<i class="bi bi-bell-fill"></i><div><b>' + esc(it.title) + '</b><span>' + esc(it.message) + '</span></div>';
+    host.appendChild(a);
+    setTimeout(function () { a.classList.add("show"); }, 20);
+    setTimeout(function () { a.classList.remove("show"); setTimeout(function () { a.remove(); }, 400); }, 7000);
+    var menu = root.querySelector(".notif-menu"), first = menu && menu.querySelector(".notif-item");
+    if (menu) {
+      var item = document.createElement("a"); item.className = "dropdown-item notif-item"; item.href = it.url;
+      item.innerHTML = '<div class="fw-semibold small">' + esc(it.title) + '</div><div class="small text-muted text-wrap">' + esc(it.message) + '</div><div class="text-muted" style="font-size:.68rem">just now</div>';
+      var empty = menu.querySelector(".px-3.py-3"); if (empty) empty.remove();
+      var head = menu.firstElementChild; head.insertAdjacentElement("afterend", item);
+    }
+  }
+  function poll() {
+    if (busy) return; busy = true;
+    fetch(url + (lastId === null ? "" : "?after=" + lastId), { credentials: "same-origin", headers: { "X-Requested-With": "fetch" } })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        busy = false; if (!d) return;
+        if (lastId !== null && d.items && d.items.length) {
+          d.items.forEach(popup); chime();
+          if (navigator.vibrate) { try { navigator.vibrate([120, 60, 120]); } catch (e) { /* ignore */ } }
+        }
+        lastId = d.latest; setBadge(d.unread);
+      }).catch(function () { busy = false; });
+  }
+  poll();
+  setInterval(function () { if (!document.hidden) poll(); }, 8000);
+  setInterval(function () { if (document.hidden) poll(); }, 45000);   // slower in a background tab (browsers throttle it anyway)
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) { document.title = baseTitle; poll(); } });
+  window.addEventListener("focus", poll);
 })();

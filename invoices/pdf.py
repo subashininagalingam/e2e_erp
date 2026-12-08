@@ -120,7 +120,11 @@ def render_pdf(invoice):
 
     story = []
     logo = _brand_image(LOGO_PATH, 34 * mm) or ""
-    brand_cell = [logo, Spacer(1, 1.5 * mm), Paragraph(brand_rl(org.org_name), ParagraphStyle("b2", parent=brand, fontSize=13, leading=16))] if logo else [Paragraph(brand_rl(org.org_name), brand)]
+    # The logo already spells "ERRORS2EXPERTS", so with a logo only the descriptor ("IT Training & IT Services") sits under it.
+    import re as _re
+
+    tagline = _re.sub(r"(?i)errors\s*2\s*experts", "", org.org_name or "").strip(" -–—|,:") or (org.org_name or "")
+    brand_cell = [logo, Spacer(1, 1.5 * mm), Paragraph(brand_rl(tagline), ParagraphStyle("b2", parent=brand, fontSize=12, leading=15))] if logo else [Paragraph(brand_rl(org.org_name), brand)]
     header = Table([[brand_cell, Paragraph("<br/>".join(contact), ParagraphStyle("c", parent=small, alignment=2, leading=12))]], colWidths=[95 * mm, 83 * mm])
     header.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LINEBELOW", (0, 0), (-1, 0), 1.5, GREEN), ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
                                 ("LEFTPADDING", (0, 0), (0, 0), 0), ("RIGHTPADDING", (1, 0), (1, 0), 0)]))

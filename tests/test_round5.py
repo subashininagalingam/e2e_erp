@@ -442,6 +442,24 @@ class TeamReportTests(R5Base):
         self.assertEqual(csv["Content-Type"], "text/csv")
         self.assertIn(b"Attendance %", csv.content)
 
+    def test_team_tasks_download_follows_the_same_filters(self):
+        from taskboard.models import Task
+
+        t = today()
+        Task.objects.create(title="Mine in period", assigned_by=self.hr, assigned_to=self.emp, due_date=t)
+        Task.objects.create(title="Someone else", assigned_by=self.hr, assigned_to=self.bde3, due_date=t)
+        Task.objects.create(title="Out of period", assigned_by=self.hr, assigned_to=self.emp, due_date=t - timedelta(days=200))
+        self.login(self.hr)
+        r = self.client.get(f"/hr/team-report/?period=week&date={t}&export=tasks")
+        self.assertEqual(r["Content-Type"], "text/csv")
+        body = r.content.decode()
+        self.assertIn("Mine in period", body)
+        self.assertIn("Someone else", body)
+        self.assertNotIn("Out of period", body)
+        self.assertIn("Team tasks", self.client.get("/hr/team-report/").content.decode())
+        self.login(self.emp)
+        self.assertEqual(self.client.get("/hr/team-report/?export=tasks").status_code, 403)
+
     def test_numbers(self):
         t = today()
         d = weekday_on_or_before(t - timedelta(days=1))

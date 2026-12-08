@@ -29,6 +29,10 @@ def notify(users, title, message="", *, url="", kind="INFO", email=False, email_
         done = set(Notification.objects.filter(user__in=users, kind=kind, title=title, created_at__gte=start).values_list("user_id", flat=True))
         users = [u for u in users if u.pk not in done]
     Notification.objects.bulk_create([Notification(user=u, title=title[:160], message=message[:400], url=url[:300], kind=kind) for u in users])
+    if users:
+        from . import push
+
+        push.send_to_users(users, title, message, url or "/notifications/")
     if email:
         for u in users:
             if u.email:
