@@ -3,6 +3,7 @@ from django.utils.html import escape
 from django.utils.safestring import mark_safe
 
 NAME = "Errors2Experts"
+WEBSITE_URL = "https://www.errors2experts.com/"
 RED, AMBER, GREEN = "#D02828", "#F0C030", "#289830"
 WORDMARK_HTML = (f'<span style="color:{RED}">Errors</span><span style="color:{AMBER}">2</span><span style="color:{GREEN}">Experts</span>')
 WORDMARK_RL = f'<font color="{RED}">Errors</font><font color="{AMBER}">2</font><font color="{GREEN}">Experts</font>'

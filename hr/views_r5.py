@@ -88,6 +88,14 @@ def onduty_cancel(request, pk):
 
 @staff_only
 def onduty_approvals(request):
+    tabs = lambda h: [{"label": "Waiting for me", "url": "?", "active": not h}, {"label": "My approval history", "url": "?tab=history", "active": h}]  # noqa: E731
+    if request.GET.get("tab") == "history":
+        qs = OnDutyRequest.objects.filter(decided_by=request.user).select_related("user").order_by("-decided_at", "-pk")
+        return render_table(request, title="On-duty approvals", subtitle="Every on-duty request you have decided.",
+                            columns=["Employee", "Dates", "Location", "Reason", "My decision", "Decided on", ""], qs=qs,
+                            row=lambda r: [cell(str(r.user), f"/hr/onduty/{r.pk}/"), cell(r.summary()), cell(r.location[:50]), cell(r.reason[:50]), cell(r.get_status_display(), badge=r.status),
+                                           cell(f"{timezone.localtime(r.decided_at):%d %b %Y, %I:%M %p}" if r.decided_at else "-"), cell("View", f"/hr/onduty/{r.pk}/")],
+                            empty="You have not decided any on-duty request yet.", extra={"tabs": tabs(True)})
     qs = OnDutyRequest.objects.filter(status=OnDutyRequest.PENDING).exclude(user=request.user).select_related("user", "user__reports_to")
     if request.user.role not in (R.MANAGER, R.FOUNDER):
         qs = qs.filter(user__reports_to=request.user)
@@ -95,7 +103,7 @@ def onduty_approvals(request):
         qs = qs.filter(user__reports_to=request.user)  # HR monitors via the attendance pages; deciding is for the reporting person / Manager / Founder
     return render_table(request, title="On-duty approvals", columns=["Employee", "Dates", "Location", "Reason", ""], qs=qs,
                         row=lambda r: [cell(str(r.user), f"/hr/onduty/{r.pk}/"), cell(r.summary()), cell(r.location[:50]), cell(r.reason[:50]), cell("Review", f"/hr/onduty/{r.pk}/")],
-                        empty="No on-duty request is waiting for you.")
+                        empty="No on-duty request is waiting for you.", extra={"tabs": tabs(False)})
 
 
 @staff_only

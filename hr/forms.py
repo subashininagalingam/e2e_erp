@@ -44,6 +44,8 @@ class RequestForm(BootstrapFormMixin, forms.ModelForm):
             self.fields["reason"].label = "Why do you need to work from home?"
         if self.regularize:
             self.fields["from_date"].label = "Date to correct"
+            self.fields["from_date"].widget.attrs["max"] = (today() - timedelta(days=1)).isoformat()  # today / future dates cannot be picked
+            self.fields["from_date"].widget.attrs["min"] = (today() - timedelta(days=30)).isoformat()
             self.fields["start_time"].required = self.fields["end_time"].required = True
             self.fields["start_time"].label, self.fields["end_time"].label = "Your actual check-in time", "Your actual check-out time"
             self.fields["end_time"].help_text = "Forgot only one? Enter the real time you came / left for both fields - HR will verify."
@@ -102,8 +104,8 @@ class RequestForm(BootstrapFormMixin, forms.ModelForm):
             self.days, self.hours = days, Decimal("0")
         elif self.regularize:
             s, e = d.get("start_time"), d.get("end_time")
-            if start > t:
-                self.add_error("from_date", "You can only correct today or a past day.")
+            if start >= t:
+                self.add_error("from_date", "A correction can only be raised for a past day (before today).")
                 return d
             if s and e:
                 if e <= s:

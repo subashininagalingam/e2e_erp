@@ -10,6 +10,16 @@ class BootstrapFormMixin:
         super().__init__(*args, **kwargs)
         for name, field in self.fields.items():
             w = field.widget
+            # Every date / time field gets the browser's calendar / clock picker, whichever form it belongs to.
+            if isinstance(field, forms.DateTimeField) and isinstance(w, forms.DateTimeInput):
+                w.input_type, w.format = "datetime-local", "%Y-%m-%dT%H:%M"
+                field.input_formats = ["%Y-%m-%dT%H:%M", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%d %H:%M:%S"]
+            elif isinstance(field, forms.DateField) and isinstance(w, forms.DateInput):
+                w.input_type, w.format = "date", "%Y-%m-%d"
+                w.attrs.setdefault("min", "1900-01-01")
+                w.attrs.setdefault("max", "2100-12-31")
+            elif isinstance(field, forms.TimeField) and isinstance(w, forms.TimeInput):
+                w.input_type, w.format = "time", "%H:%M"
             if isinstance(w, forms.CheckboxInput):
                 w.attrs["class"] = (w.attrs.get("class", "") + " form-check-input").strip()
             elif isinstance(w, (forms.Select, forms.SelectMultiple)):
@@ -18,6 +28,14 @@ class BootstrapFormMixin:
                 w.attrs["class"] = (w.attrs.get("class", "") + " form-control").strip()
             else:
                 w.attrs["class"] = (w.attrs.get("class", "") + " form-control").strip()
+
+    def clean(self):
+        data = super().clean()
+        for name, field in self.fields.items():  # catches typos such as year 0202 / 20255 that browsers sometimes let through
+            val = (data or {}).get(name)
+            if isinstance(field, forms.DateField) and not isinstance(field, forms.DateTimeField) and hasattr(val, "year") and not 1900 <= val.year <= 2100:
+                self.add_error(name, "Enter a valid date between the years 1900 and 2100.")
+        return data
 
 
 def _csv_ints(value, label):

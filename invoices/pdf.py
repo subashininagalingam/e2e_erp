@@ -1,13 +1,14 @@
 """ReportLab PDF rendering for fee invoices, receipts, EMI receipts and credit notes."""
 import io
+from pathlib import Path
 
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
-from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+from reportlab.platypus import Image, KeepTogether, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
-from core.branding import brand_rl
+from core.branding import WEBSITE_URL, brand_rl
 from core.models import OrganizationSettings
 from core.utils import inr_format
 
@@ -15,6 +16,53 @@ RED = colors.HexColor("#C8102E")
 GREEN = colors.HexColor("#1B9E5A")
 GREY = colors.HexColor("#5B6470")
 LIGHT = colors.HexColor("#F2F4F7")
+
+IMG_DIR = Path(__file__).resolve().parent.parent / "static" / "img"
+LOGO_PATH, SIGNATURE_PATH = IMG_DIR / "e2e_logo.png", IMG_DIR / "founder_signature.png"
+
+
+_ONES = "Zero One Two Three Four Five Six Seven Eight Nine Ten Eleven Twelve Thirteen Fourteen Fifteen Sixteen Seventeen Eighteen Nineteen".split()
+_TENS = "_ _ Twenty Thirty Forty Fifty Sixty Seventy Eighty Ninety".split()
+
+
+def _below_100(n):
+    return _ONES[n] if n < 20 else _TENS[n // 10] + (" " + _ONES[n % 10] if n % 10 else "")
+
+
+def amount_in_words(value):
+    """Indian numbering: 45,000 -> 'Rupees Forty Five Thousand Only'."""
+    n = int(value or 0)
+    if n == 0:
+        return "Rupees Zero Only"
+    parts = []
+    for div, label in ((10000000, "Crore"), (100000, "Lakh"), (1000, "Thousand"), (100, "Hundred")):
+        q, n = divmod(n, div)
+        if q:
+            parts.append(f"{_below_100(q)} {label}")
+    if n:
+        parts.append(_below_100(n))
+    return "Rupees " + " ".join(parts) + " Only"
+
+
+def _brand_image(path, width):
+    """Flowable for a branding image. Accepts the .png we ship, or the same name as .jpg/.jpeg/.jfif/.webp
+    (Windows keeps the original extension when files are copied by hand). Returns None if nothing is found."""
+    import io
+
+    from PIL import Image as PILImage
+
+    for ext in (".png", ".jpg", ".jpeg", ".jfif", ".webp"):
+        cand = path.with_suffix(ext)
+        if cand.exists():
+            try:
+                im = PILImage.open(cand).convert("RGBA")
+                buf = io.BytesIO()
+                im.save(buf, "PNG")
+                buf.seek(0)
+                return Image(buf, width=width, height=width * im.height / im.width)
+            except Exception:
+                continue
+    return None
 
 TITLES = {
     "FEE_INVOICE": "FEE INVOICE",
@@ -59,19 +107,23 @@ def render_pdf(invoice):
     title = ParagraphStyle("title", parent=ss["Title"], fontSize=15, textColor=colors.HexColor("#1b1f27"), alignment=0)
     right = ParagraphStyle("right", parent=body, alignment=2)
 
+    link = '<a href="{u}" color="#1a56c4">{t}</a>'
     contact = [org.address.replace("\n", "<br/>")] if org.address else []
-    contact.append(f"Email: {org.official_email}" + (f" | Phone: {org.phone}" if org.phone else ""))
-    if org.website:
-        contact.append(f"Web: {org.website}")
+    contact.append("Email: " + link.format(u=f"mailto:{org.official_email}", t=org.official_email))  # tap / click opens the mail app with this address in "To"
+    if org.phone:
+        contact.append("Phone: " + link.format(u=f"tel:{org.phone}", t=org.phone))
+    contact.append("Web: " + link.format(u=WEBSITE_URL, t=WEBSITE_URL))  # opens in the browser (works on mobile PDF viewers too)
     if org.registration_note:
         contact.append(org.registration_note)
     if org.tax_enabled and org.tax_registration_number:
         contact.append(f"{org.tax_label} No: {org.tax_registration_number}")
 
     story = []
-    header = Table([[Paragraph(brand_rl(org.org_name), brand), Paragraph("<br/>".join(contact), ParagraphStyle("c", parent=small, alignment=2))]],
-                   colWidths=[95 * mm, 83 * mm])
-    header.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LINEBELOW", (0, 0), (-1, 0), 1.5, GREEN), ("BOTTOMPADDING", (0, 0), (-1, -1), 6)]))
+    logo = _brand_image(LOGO_PATH, 34 * mm) or ""
+    brand_cell = [logo, Spacer(1, 1.5 * mm), Paragraph(brand_rl(org.org_name), ParagraphStyle("b2", parent=brand, fontSize=13, leading=16))] if logo else [Paragraph(brand_rl(org.org_name), brand)]
+    header = Table([[brand_cell, Paragraph("<br/>".join(contact), ParagraphStyle("c", parent=small, alignment=2, leading=12))]], colWidths=[95 * mm, 83 * mm])
+    header.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LINEBELOW", (0, 0), (-1, 0), 1.5, GREEN), ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+                                ("LEFTPADDING", (0, 0), (0, 0), 0), ("RIGHTPADDING", (1, 0), (1, 0), 0)]))
     story += [header, Spacer(1, 6 * mm), Paragraph(TITLES[invoice.doc_type] + (" (REVISED)" if invoice.revision else ""), title), Spacer(1, 2 * mm)]
 
     adm = invoice.admission
@@ -128,10 +180,12 @@ def render_pdf(invoice):
         ("FONTNAME", (0, last), (-1, last), "Helvetica-Bold"), ("TEXTCOLOR", (0, last), (-1, last), RED),
         ("TOPPADDING", (0, 0), (-1, -1), 3), ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
     ]))
-    story += [totals, Spacer(1, 5 * mm)]
+    story += [totals, Spacer(1, 2 * mm), Paragraph(f"<b>Amount in words:</b> {amount_in_words(invoice.amount_received if invoice.doc_type in ("RECEIPT", "EMI_RECEIPT") else invoice.total)}", small), Spacer(1, 4 * mm)]
 
     pay = [["Payment method", invoice.payment_method or "-"], ["Payment reference", invoice.payment_reference or "-"],
            ["Payment status", invoice.payment_status_text or "-"]]
+    if getattr(adm, "payment_date", None):
+        pay.insert(1, ["Payment date", f"{adm.payment_date:%d %b %Y}"])
     pt = Table(pay, colWidths=[40 * mm, 138 * mm])
     pt.setStyle(TableStyle([("FONTSIZE", (0, 0), (-1, -1), 9), ("TEXTCOLOR", (0, 0), (0, -1), GREY), ("BOTTOMPADDING", (0, 0), (-1, -1), 2), ("TOPPADDING", (0, 0), (-1, -1), 2)]))
     story += [pt]
@@ -139,9 +193,20 @@ def render_pdf(invoice):
         story += [Spacer(1, 3 * mm), Paragraph("<b>Notes</b>", small), Paragraph(invoice.notes.replace("\n", "<br/>"), body)]
     if invoice.terms:
         story += [Spacer(1, 4 * mm), Paragraph("<b>Terms &amp; Conditions</b>", small), Paragraph(invoice.terms.replace("\n", "<br/>"), small)]
-    sign = Table([["", Paragraph(f"<b>{org.signatory_name}</b><br/>{org.signatory_title}<br/>Authorized Signatory", right)]], colWidths=[100 * mm, 78 * mm])
-    sign.setStyle(TableStyle([("LINEABOVE", (1, 0), (1, 0), 0.6, GREY), ("TOPPADDING", (0, 0), (-1, -1), 18)]))
-    story += [Spacer(1, 8 * mm), sign]
+    from accounts.models import User
+    from core import roles as R
+
+    name = (org.signatory_name or "").strip()
+    if not name or name == "Authorized Signatory":  # not customised in Organization Settings: use the Founder's name
+        founder = User.objects.filter(role=R.FOUNDER, is_active=True).order_by("pk").first()
+        name = (founder.get_full_name() or founder.username) if founder else "Authorized Signatory"
+    role_line = org.signatory_title if (org.signatory_title or "").strip() and org.signatory_title != "Errors2Experts" else "Founder"
+    sig_img = _brand_image(SIGNATURE_PATH, 42 * mm) or Spacer(1, 14 * mm)
+    sign = Table([[Paragraph("Authorised Signatory", ParagraphStyle("f", parent=small, alignment=1))], [sig_img],
+                  [Paragraph(f"<b>{name}</b>" + ("" if name.strip().lower() == role_line.strip().lower() else f"<br/>{role_line}") + f"<br/>{brand_rl(org.org_name)}", ParagraphStyle("n", parent=body, alignment=1, leading=12))]], colWidths=[70 * mm], hAlign="RIGHT")
+    sign.setStyle(TableStyle([("ALIGN", (0, 0), (-1, -1), "CENTER"), ("LINEABOVE", (0, 2), (0, 2), 0.6, GREY), ("TOPPADDING", (0, 2), (0, 2), 3),
+                              ("TOPPADDING", (0, 0), (-1, 0), 0), ("BOTTOMPADDING", (0, 0), (-1, 0), 4), ("TOPPADDING", (0, 1), (-1, 1), 2), ("BOTTOMPADDING", (0, 1), (-1, 1), 0)]))
+    story += [Spacer(1, 8 * mm), KeepTogether([sign])]
 
     mark = "DRAFT" if invoice.status == "DRAFT" else ("CANCELLED" if invoice.status == "CANCELLED" else "")
     cb = _watermark(mark)

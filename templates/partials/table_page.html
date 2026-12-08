@@ -7,6 +7,11 @@
     {% for a in actions %}<a class="btn {{ a.cls }}" href="{{ a.url }}">{% if a.icon %}<i class="bi bi-{{ a.icon }}"></i> {% endif %}{{ a.label }}</a>{% endfor %}
   </div>
 </div>
+{% if tabs %}
+<ul class="nav nav-pills mb-3 flex-wrap gap-1">
+  {% for t in tabs %}<li class="nav-item"><a class="nav-link {% if t.active %}active{% endif %}" href="{{ t.url }}">{{ t.label }}</a></li>{% endfor %}
+</ul>
+{% endif %}
 {% block pre_table %}{% endblock %}
 {% if filter_form %}
 <form method="get" class="card filter-bar">

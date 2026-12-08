@@ -346,3 +346,69 @@ class StatusButtonTests(ERPTestCase):
             self.assertIn("data-presence-form", html, url)
             self.assertRegex(html, r'type="submit" disabled title="Change your status or note to update"', url)
         self.assertIn("data-presence-form", open("static/js/app.js", encoding="utf-8").read())
+
+
+class InvoicePdfBrandingTests(ERPTestCase):
+    def test_fee_invoice_pdf_has_logo_signature_and_clickable_links(self):
+        import re
+
+        from invoices.models import Invoice
+        from invoices.pdf import LOGO_PATH, SIGNATURE_PATH, render_pdf
+
+        self.assertTrue(LOGO_PATH.exists() and SIGNATURE_PATH.exists())
+        self.new_admission(submit=True)
+        data = render_pdf(Invoice.objects.first())
+        uris = re.findall(rb"/URI \(([^)]*)\)", data)
+        self.assertIn(b"https://www.errors2experts.com/", uris)
+        self.assertTrue(any(u.startswith(b"mailto:") for u in uris))
+
+
+class AmountInWordsTests(ERPTestCase):
+    def test_words(self):
+        from invoices.pdf import amount_in_words
+
+        self.assertEqual(amount_in_words(45000), "Rupees Forty Five Thousand Only")
+        self.assertEqual(amount_in_words(125050), "Rupees One Lakh Twenty Five Thousand Fifty Only")
+        self.assertEqual(amount_in_words(0), "Rupees Zero Only")
+
+
+from tests.test_hr import HRBase as _HRBase  # noqa: E402
+
+
+class ApprovalHistoryAndCorrectionDateTests(_HRBase):
+    @property
+    def b(self):
+        return self
+
+    def test_today_and_future_correction_dates_refused_and_picker_capped(self):
+        from datetime import timedelta
+
+        from core.utils import today
+        from hr.models import Request
+
+        b = self.b
+        b.login(b.emp)
+        for d in (today(), today() + timedelta(days=1)):
+            r = b.client.post("/hr/requests/new/REGULARIZE/", {"from_date": str(d), "start_time": "09:00", "end_time": "18:00", "reason": "x"})
+            self.assertEqual(r.status_code, 200)
+        self.assertFalse(Request.objects.filter(kind=Request.REGULARIZE).exists())
+        page = b.client.get("/hr/requests/new/REGULARIZE/").content.decode()
+        self.assertIn(f'max="{(today() - timedelta(days=1)).isoformat()}"', page)
+
+    def test_approvals_history_tab_lists_my_decisions_with_trail(self):
+        from datetime import timedelta
+
+        from core.utils import today
+        from hr import workflow
+        from hr.models import Request
+
+        b = self.b
+        b.login(b.emp)
+        b.client.post("/hr/requests/new/REGULARIZE/", {"from_date": str(today() - timedelta(days=2)), "start_time": "09:30", "end_time": "18:30", "reason": "Forgot"})
+        req = Request.objects.get(kind=Request.REGULARIZE)
+        workflow.decide(req.steps.get().pk, b.hr, "APPROVE", "ok verified")
+        b.login(b.hr)
+        self.assertNotIn("Forgot", b.client.get("/hr/approvals/").content.decode())  # nothing waiting any more
+        html = b.client.get("/hr/approvals/?tab=history").content.decode()
+        self.assertIn("ok verified", html)
+        self.assertIn("HR: Approved", html)

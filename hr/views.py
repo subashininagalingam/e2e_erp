@@ -234,8 +234,31 @@ def request_cancel(request, pk):
     return redirect("hr:request_detail", pk=pk)
 
 
+def _chain(req):
+    """One-line approval trail, e.g. 'Reporting person: Approved > HR: Approved > Manager: Pending'."""
+    return " > ".join(f"{s.get_stage_display()}: {s.get_status_display()}" for s in req.steps.all() if s.status != RequestStep.SKIPPED)
+
+
+def _tabs(request, history):
+    return [{"label": "Waiting for me", "url": "?", "active": not history}, {"label": "My approval history", "url": "?tab=history", "active": history}]
+
+
 @staff_only
 def approvals(request):
+    history = request.GET.get("tab") == "history"
+    if history:
+        qs = (RequestStep.objects.filter(acted_by=request.user, status__in=(RequestStep.APPROVED, RequestStep.REJECTED))
+              .select_related("request", "request__user").prefetch_related("request__steps").order_by("-acted_at", "-pk"))
+
+        def hrow(s):
+            r = s.request
+            return [cell(str(r.user), f"/hr/requests/{r.pk}/"), cell(r.type_label), cell(r.summary()), cell(s.get_stage_display()),
+                    cell(s.get_status_display(), badge=s.status), cell(f"{timezone.localtime(s.acted_at):%d %b %Y, %I:%M %p}" if s.acted_at else "-"),
+                    cell(s.comment[:60]), cell(_chain(r)), cell(r.get_status_display(), badge=r.status), cell("View", f"/hr/requests/{r.pk}/")]
+
+        return render_table(request, title="Approvals", subtitle="Every request you have approved or rejected, with the full approval trail.",
+                            columns=["Employee", "Type", "Details", "My stage", "My decision", "Decided on", "My comment", "Approval trail", "Request status", ""],
+                            qs=qs, row=hrow, empty="You have not decided any request yet.", extra={"tabs": _tabs(request, True)})
     steps = workflow.actionable_steps(request.user)
 
     def row(s):
@@ -243,8 +266,9 @@ def approvals(request):
         return [cell(str(r.user), f"/hr/requests/{r.pk}/"), cell(r.type_label), cell(r.summary()), cell(r.reason[:60]), cell(s.get_stage_display()),
                 cell(f"{timezone.localtime(r.created_at):%d %b %Y}"), cell("Review", f"/hr/requests/{r.pk}/")]
 
-    return render_table(request, title="Approvals waiting for me", subtitle="Requests where an earlier stage is already complete and the decision is yours.",
-                        columns=["Employee", "Type", "Details", "Reason", "My stage", "Raised", ""], qs=steps, row=row, empty="Nothing is waiting for your approval.")
+    return render_table(request, title="Approvals", subtitle="Requests where an earlier stage is already complete and the decision is yours.",
+                        columns=["Employee", "Type", "Details", "Reason", "My stage", "Raised", ""], qs=steps, row=row, empty="Nothing is waiting for your approval.",
+                        extra={"tabs": _tabs(request, False)})
 
 
 # ================================================================== employee: payslips
