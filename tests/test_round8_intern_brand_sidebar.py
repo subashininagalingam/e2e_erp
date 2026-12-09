@@ -539,3 +539,21 @@ class InvoiceTermsTests(ERPTestCase):
         self.assertIn("No Refund Policy", inv.terms_text)
         self.assertNotIn("agreed schedule", inv.terms_text)
         self.assertTrue(render_pdf(inv).startswith(b"%PDF"))
+
+
+class RequestSummaryRobustnessTests(_HRBase):
+    def test_summary_never_crashes_when_times_or_hours_are_missing(self):
+        from datetime import time
+
+        from core.utils import today
+
+        from hr.models import Request
+
+        d = today()
+        for kind in (Request.REGULARIZE, Request.PERMISSION, Request.COMP_PERMISSION, Request.WFH):
+            r = Request(user=self.emp, kind=kind, from_date=d, to_date=d, reason="x")
+            self.assertIsInstance(r.summary(), str)  # no times, no hours
+            r.start_time = time(9, 0)
+            self.assertIsInstance(r.summary(), str)  # only a start time
+        r = Request(user=self.emp, kind=Request.PERMISSION, from_date=d, to_date=d, start_time=time(14, 0), end_time=time(15, 30), hours=1.5)
+        self.assertEqual(r.summary(), f"{d:%d %b %Y} · 02:00 PM-03:30 PM · 1.5 h")

@@ -196,9 +196,15 @@ class Request(models.Model):
             span = f"{self.from_date:%d %b}" if self.from_date == self.to_date else f"{self.from_date:%d %b} - {self.to_date:%d %b %Y}"
             part = "" if self.day_part == self.FULL else f" ({self.get_day_part_display().lower()})"
             return f"{span}{part} · {self.days:g} day(s)"
+        # Times / hours can be empty on older or differently-filed requests: never let a missing value crash a page.
+        t = lambda v: f"{v:%I:%M %p}" if v else "-"  # noqa: E731
+        day = f"{self.from_date:%d %b %Y}" if self.from_date else "-"
         if self.kind == self.REGULARIZE:
-            return f"{self.from_date:%d %b %Y} · in {self.start_time:%I:%M %p} / out {self.end_time:%I:%M %p}"
-        return f"{self.from_date:%d %b %Y} · {self.start_time:%I:%M %p}-{self.end_time:%I:%M %p} · {self.hours:g} h"
+            return f"{day} · in {t(self.start_time)} / out {t(self.end_time)}"
+        if not (self.start_time or self.end_time):
+            return day if not self.hours else f"{day} · {self.hours:g} h"
+        hrs = f" · {self.hours:g} h" if self.hours else ""
+        return f"{day} · {t(self.start_time)}-{t(self.end_time)}{hrs}"
 
 
 class RequestStep(models.Model):
