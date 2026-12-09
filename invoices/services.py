@@ -8,6 +8,7 @@ from django.utils import timezone
 
 from core import roles as R
 from core.audit import log_audit, record_approval
+from core.branding import effective_terms
 from core.emailing import notify_many, queue_email, site_url, user_emails
 from core.models import OrganizationSettings, Sequence
 from core.utils import D, fy_label, q2, today
@@ -53,7 +54,7 @@ def ensure_draft_invoice(admission, user):
     inv.bill_to_name, inv.bill_to_email, inv.bill_to_mobile = st.full_name, st.email, st.mobile
     inv.discount = admission.discount_amount
     inv.tax_percent = Decimal("0.00")
-    inv.terms = org.invoice_terms
+    inv.terms = effective_terms(org.invoice_terms)
     inv.payment_method = admission.get_payment_method_display() if admission.payment_method else ""
     inv.payment_reference = admission.payment_reference
     inv.payment_status_text = "Awaiting verification" if admission.initial_amount else "Unpaid"
@@ -110,7 +111,7 @@ def issue_invoice(invoice, user):
         inv.amount_received = adm.verified_received()
         inv.balance = max(inv.total - inv.amount_received, Decimal("0.00"))
         inv.payment_status_text = adm.get_payment_status_display()
-        inv.terms = inv.terms or org.invoice_terms
+        inv.terms = effective_terms(inv.terms or org.invoice_terms)
         if inv.replaces_id:
             base = inv.replaces.base_number or inv.replaces.number
             inv.revision = inv.replaces.revision + 1
@@ -154,7 +155,7 @@ def issue_receipt(payment, user):
             doc_type=doc_type, status=Invoice.ISSUED, admission=adm, payment=payment, bill_to_name=st.full_name, bill_to_email=st.email,
             bill_to_mobile=st.mobile, issue_date=today(), subtotal=payment.amount, total=payment.amount, amount_received=payment.amount,
             balance=adm.balance(), payment_method=payment.get_method_display(), payment_reference=payment.reference,
-            payment_status_text="Received and verified", terms=org.invoice_terms, created_by=user, issued_by=user, issued_at=timezone.now(),
+            payment_status_text="Received and verified", terms=effective_terms(org.invoice_terms), created_by=user, issued_by=user, issued_at=timezone.now(),
             notes=(f"EMI installment #{payment.installment.number} of {payment.installment.plan.installments_count}" if payment.installment_id else ""),
         )
         inv.number = _next_number(doc_type, org)
@@ -183,7 +184,7 @@ def issue_credit_note(refund, user):
             doc_type=Invoice.CREDIT_NOTE, status=Invoice.ISSUED, admission=adm, refund=refund, bill_to_name=st.full_name,
             bill_to_email=st.email, bill_to_mobile=st.mobile, issue_date=today(), subtotal=refund.amount, total=refund.amount,
             amount_received=refund.amount, balance=Decimal("0.00"), payment_method=refund.get_method_display(),
-            payment_reference=refund.reference, payment_status_text="Refunded", terms=org.invoice_terms, created_by=user,
+            payment_reference=refund.reference, payment_status_text="Refunded", terms=effective_terms(org.invoice_terms), created_by=user,
             issued_by=user, issued_at=timezone.now(), notes=f"Reason: {refund.reason}",
         )
         inv.number = _next_number(Invoice.CREDIT_NOTE, org)

@@ -26,7 +26,7 @@
       {% if not inv.tax_label %}<p class="field-help text-end mb-0">No tax is shown - tax is OFF until the Founder configures it in Payment &amp; Tax Settings.</p>{% endif %}</div></div>
     <div class="card"><div class="card-head"><h2>Billing &amp; terms</h2></div><div class="card-body-e2e"><dl class="kv">
       <dt>Billed to</dt><dd>{{ inv.bill_to_name }} · {{ inv.bill_to_email }}</dd><dt>Issue date</dt><dd>{{ inv.issue_date|date:"d M Y"|default:"-" }}</dd><dt>Payment</dt><dd>{{ inv.payment_method|default:"-" }} {{ inv.payment_reference }}</dd>
-      <dt>Status text</dt><dd>{{ inv.payment_status_text|default:"-" }}</dd><dt>Notes</dt><dd style="white-space:pre-line">{{ inv.notes|default:"-" }}</dd><dt>Terms</dt><dd style="white-space:pre-line">{{ inv.terms|default:"-" }}</dd>
+      <dt>Status text</dt><dd>{{ inv.payment_status_text|default:"-" }}</dd><dt>Notes</dt><dd style="white-space:pre-line">{{ inv.notes|default:"-" }}</dd><dt>Terms</dt><dd style="white-space:pre-line">{{ inv.terms_text }}</dd>
       {% if inv.edit_reason %}<dt>Edit reason</dt><dd>{{ inv.edit_reason }}</dd>{% endif %}{% if inv.pdf_sha256 %}<dt>PDF checksum</dt><dd class="small text-break">{{ inv.pdf_sha256 }}</dd>{% endif %}</dl></div></div>
   </div>
   <div class="col-lg-4">

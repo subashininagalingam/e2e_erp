@@ -318,10 +318,11 @@ def visible_leads(user):
 
 
 def assignable_targets(actor):
-    """Who this person may hand leads to. Founder/Manager: BDE Leads and any executive/intern/employee. BDE Lead: only their own team."""
+    """Who this person may hand leads to. Founder/Manager: BDE Leads, any executive/intern/employee, and each other (Founder / Manager). BDE Lead: only their own team."""
     base = User.objects.filter(is_active=True, role__in=(R.BDE_HEAD, R.BDE, R.INTERN, R.EMPLOYEE)).exclude(pk=actor.pk)
     if actor.role in R.LEAD_MANAGERS:
-        return base.order_by("role", "first_name", "username")
+        top = User.objects.filter(is_active=True, role__in=(R.FOUNDER, R.MANAGER)).exclude(pk=actor.pk)
+        return (base | top).distinct().order_by("role", "first_name", "username")
     if actor.role == R.BDE_HEAD:
         return base.filter(reports_to=actor).order_by("first_name", "username")
     return User.objects.none()

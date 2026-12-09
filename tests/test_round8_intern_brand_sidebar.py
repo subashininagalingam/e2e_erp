@@ -515,3 +515,27 @@ class WebPushTests(ERPTestCase):
         sent.assert_not_called()
         self.login(self.founder)
         self.assertFalse(self.client.get("/push/key/").json()["enabled"])
+
+
+class InvoiceTermsTests(ERPTestCase):
+    def test_standard_terms_replace_blank_and_old_placeholder_but_keep_custom_text(self):
+        from core.branding import INVOICE_TERMS, effective_terms
+
+        self.assertEqual(effective_terms(""), INVOICE_TERMS)
+        old = "1. Fees are payable as per the agreed schedule.\n2. Refunds, if any, are subject to management approval.\n3. This is a computer-generated document."
+        self.assertEqual(effective_terms(old), INVOICE_TERMS)
+        self.assertEqual(effective_terms("Pay within 3 days."), "Pay within 3 days.")
+        self.assertEqual(len(INVOICE_TERMS.splitlines()), 5)
+        self.assertTrue(INVOICE_TERMS.startswith("1. No Refund Policy"))
+
+    def test_pdf_and_page_show_exactly_the_five_terms(self):
+        from invoices.models import Invoice
+        from invoices.pdf import render_pdf
+
+        self.new_admission(submit=True)
+        inv = Invoice.objects.first()
+        inv.terms = "1. Fees are payable as per the agreed schedule.\n3. This is a computer-generated document."  # an old saved invoice
+        inv.save()
+        self.assertIn("No Refund Policy", inv.terms_text)
+        self.assertNotIn("agreed schedule", inv.terms_text)
+        self.assertTrue(render_pdf(inv).startswith(b"%PDF"))

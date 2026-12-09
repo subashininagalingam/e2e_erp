@@ -117,7 +117,7 @@ class ImportForm(BootstrapFormMixin, forms.Form):
     file = forms.FileField(label="Excel (.xlsx) or CSV file")
     batch_name = forms.CharField(max_length=120, label="Batch name", help_text="e.g. 'Nov 2026 college drive' - helps you track where leads came from.")
     assign_to = forms.ModelChoiceField(queryset=User.objects.none(), required=False, label="Assign the leads to",
-                                       help_text="Choose a BDE Lead (they distribute to their team) or a person directly. Empty = unassigned pool.")
+                                       help_text="Choose a BDE Lead (they distribute to their team), the Founder / Manager, or a person directly. Empty = unassigned pool.")
 
     def __init__(self, *args, actor, **kwargs):
         super().__init__(*args, **kwargs)

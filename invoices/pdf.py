@@ -1,6 +1,7 @@
 """ReportLab PDF rendering for fee invoices, receipts, EMI receipts and credit notes."""
 import io
 from pathlib import Path
+from xml.sax.saxutils import escape
 
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
@@ -195,8 +196,9 @@ def render_pdf(invoice):
     story += [pt]
     if invoice.notes:
         story += [Spacer(1, 3 * mm), Paragraph("<b>Notes</b>", small), Paragraph(invoice.notes.replace("\n", "<br/>"), body)]
-    if invoice.terms:
-        story += [Spacer(1, 4 * mm), Paragraph("<b>Terms &amp; Conditions</b>", small), Paragraph(invoice.terms.replace("\n", "<br/>"), small)]
+    terms = [ln.strip() for ln in invoice.terms_text.splitlines() if ln.strip()]
+    story += [Spacer(1, 4 * mm), KeepTogether([Paragraph("<b>Terms &amp; Conditions</b>", small), Spacer(1, 1 * mm)] +
+                                              [Paragraph(escape(ln), ParagraphStyle("tc", parent=small, leading=11, spaceAfter=1.5)) for ln in terms])]
     from accounts.models import User
     from core import roles as R
 

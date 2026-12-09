@@ -17,3 +17,21 @@ def brand_html(text):
 def brand_rl(text):
     """Same for reportlab Paragraph markup."""
     return escape(text or "").replace(NAME, WORDMARK_RL)
+
+
+INVOICE_TERMS = (
+    "1. No Refund Policy: Fees once paid are non-refundable and non-transferable under any circumstances.\n"
+    "2. Attendance Requirement: Students must maintain a minimum of 80% attendance to be eligible for the course completion certificate.\n"
+    "3. Discipline: Students must respect and obey the instructions of trainers and staff and maintain proper discipline within the institute.\n"
+    "4. Leave Policy: Students must inform the concerned trainer or management in advance regarding any leave or absence. Uninformed absences will be considered as unauthorized leave.\n"
+    "5. Institute Rules: Students must follow all institute rules, complete assigned tasks, and maintain professional behaviour throughout the course."
+)
+
+
+def effective_terms(text):
+    """Terms printed on invoices / receipts: the institute's standard terms, unless someone typed their own custom wording.
+    Blank text and the old built-in placeholder ('agreed schedule ... computer-generated') both become the standard terms."""
+    t = (text or "").strip()
+    if not t or ("agreed schedule" in t and "computer-generated" in t):
+        return INVOICE_TERMS
+    return t

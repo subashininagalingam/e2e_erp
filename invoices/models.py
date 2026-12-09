@@ -90,6 +90,13 @@ class Invoice(models.Model):
         super().save(*args, **kwargs)
 
     @property
+    def terms_text(self):
+        """What is printed / shown as Terms & Conditions (standard institute terms unless custom wording was typed)."""
+        from core.branding import effective_terms
+
+        return effective_terms(self.terms)
+
+    @property
     def is_draft(self):
         return self.status == self.DRAFT
 

@@ -256,6 +256,19 @@ class LeadTests(HRBase):
         again = lead_services.parse_sheet(self.sheet([("Asha", "9876543210", "", "", "", "")]), Lead.TRAINING)
         self.assertEqual(again["counts"]["duplicate"], 1)
 
+    def test_founder_and_manager_can_be_the_assignee_of_an_uploaded_sheet(self):
+        self.assertIn(self.manager, lead_services.assignable_targets(self.founder))
+        self.assertIn(self.founder, lead_services.assignable_targets(self.manager))
+        self.assertNotIn(self.founder, lead_services.assignable_targets(self.founder))  # never yourself
+        self.assertNotIn(self.founder, lead_services.assignable_targets(self.head))  # a BDE Lead still only hands leads to their own team
+        parsed = lead_services.parse_sheet(self.sheet([("Mani", "9876522222", "", "", "", "")]), Lead.TRAINING)
+        batch = lead_services.import_sheet(self.founder, parsed, line=Lead.TRAINING, name="For manager", file_name="m.xlsx", source="Excel", owner=self.manager)
+        lead = Lead.objects.get(batch=batch)
+        self.assertEqual((lead.owner, lead.assigned_by), (self.manager, self.founder))
+        # and the dropdown on the upload page lists them
+        self.login(self.founder)
+        self.assertIn(self.manager.get_full_name() or self.manager.username, self.client.get("/leads/import/").content.decode())
+
     def test_same_phone_can_exist_once_per_business_line(self):
         a = lead_services.parse_sheet(self.sheet([("Ravi", "9876511111", "", "", "", "")]), Lead.TRAINING)
         lead_services.import_sheet(self.manager, a, line=Lead.TRAINING, name="t", file_name="a.xlsx", source="Excel")
