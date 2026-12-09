@@ -332,9 +332,60 @@
         lastId = d.latest; setBadge(d.unread);
       }).catch(function () { busy = false; });
   }
+  // ---- Push alerts: sound + notification on this phone / computer even when the site or app is closed ----
+  (function () {
+    var btn = root.querySelector(".notif-push-btn");
+    if (!btn) return;
+    var label = btn.querySelector("span"), keyB64 = "", reg = null;
+    function csrf() { var m = document.cookie.match(/(?:^|; )csrftoken=([^;]+)/); return m ? decodeURIComponent(m[1]) : ""; }
+    function key(b64) { var p = "=".repeat((4 - b64.length % 4) % 4), raw = atob((b64 + p).replace(/-/g, "+").replace(/_/g, "/")), a = new Uint8Array(raw.length); for (var i = 0; i < raw.length; i++) a[i] = raw.charCodeAt(i); return a; }
+    function post(path, body) { return fetch(path, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", "X-CSRFToken": csrf() }, body: JSON.stringify(body) }); }
+    function say(text) { btn.classList.remove("d-none"); label.textContent = text; }
+    function paint(on) {
+      say(on ? "Alerts on for this device (turn off)" : (Notification.permission === "denied" ? "Alerts blocked - allow notifications for this site in browser settings" : "Enable alerts on this device"));
+      btn.dataset.on = on ? "1" : "";
+    }
+    if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
+      say("Alerts not supported in this browser" + (window.isSecureContext ? "" : " (needs https)")); return;
+    }
+    fetch(url.replace("notifications/poll/", "push/key/"), { credentials: "same-origin" }).then(function (r) { return r.json(); }).then(function (d) {
+      if (!d.enabled) { say("Alerts are not set up on the server yet (VAPID keys missing)"); return; }
+      keyB64 = d.key; paint(false);   // button is visible straight away
+      return navigator.serviceWorker.register("/sw.js", { scope: "/" }).then(function (r) { reg = r; return navigator.serviceWorker.ready; })
+        .then(function () { return reg.pushManager.getSubscription(); }).then(function (sub) { paint(!!sub && Notification.permission === "granted"); });
+    }).catch(function (e) { say("Alerts unavailable: " + ((e && e.message) || e)); });
+    btn.addEventListener("click", function () {
+      if (!reg) { say("Alerts are still starting - try again in a few seconds"); return; }
+      reg.pushManager.getSubscription().then(function (sub) {
+        if (sub && btn.dataset.on) { return post("/push/unsubscribe/", { endpoint: sub.endpoint }).then(function () { return sub.unsubscribe(); }).then(function () { paint(false); }); }
+        return Notification.requestPermission().then(function (perm) {
+          if (perm !== "granted") { paint(false); return; }
+          return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key(keyB64) }).then(function (s) { return post("/push/subscribe/", s.toJSON()); })
+            .then(function () { paint(true); reg.showNotification("Alerts are on", { body: "You will now get Errors2Experts ERP notifications on this device, even when the site is closed.", icon: "/static/pwa/icon-192.png" }); });
+        });
+      }).catch(function (e) { say("Could not turn on alerts: " + ((e && e.message) || e)); });
+    });
+  })();
+
   poll();
   setInterval(function () { if (!document.hidden) poll(); }, 8000);
   setInterval(function () { if (document.hidden) poll(); }, 45000);   // slower in a background tab (browsers throttle it anyway)
   document.addEventListener("visibilitychange", function () { if (!document.hidden) { document.title = baseTitle; poll(); } });
   window.addEventListener("focus", poll);
+})();
+
+/* ---- "Select all" for multi-checkbox fields (e.g. platforms): the box follows the individual ticks, and ticking it ticks / clears them all ---- */
+(function () {
+  document.querySelectorAll("[data-multi-check]").forEach(function (box) {
+    var all = box.querySelector("[data-select-all]");
+    var items = Array.prototype.slice.call(box.querySelectorAll("input[type=checkbox]")).filter(function (c) { return c !== all; });
+    if (!all || !items.length) return;
+    function sync() {
+      var n = items.filter(function (c) { return c.checked; }).length;
+      all.checked = n === items.length; all.indeterminate = n > 0 && n < items.length;
+    }
+    all.addEventListener("change", function () { items.forEach(function (c) { c.checked = all.checked; }); all.indeterminate = false; });
+    items.forEach(function (c) { c.addEventListener("change", sync); });
+    sync();
+  });
 })();

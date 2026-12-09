@@ -20,7 +20,7 @@ from core.utils import today
 from core.viewkit import FilterForm, action, cell, form_page, render_table
 from . import access, publishers, publishing, stats, uploads, workflow
 from .forms import AttachForm, ContentForm, DecisionForm, FailedForm, PublishedForm, ScheduleForm
-from .models import ApprovalRequired, ApprovalStep, Campaign, ContentItem, MarketingActivity, MarketingFile, PublishingRecord, STAGES
+from .models import PLATFORMS, ApprovalRequired, ApprovalStep, Campaign, ContentItem, MarketingActivity, MarketingFile, PublishingRecord, STAGES
 
 viewer = role_required(*R.MARKETING_VIEWERS)
 creator_only = role_required(*R.MARKETING_CREATORS)
@@ -82,18 +82,28 @@ def _store_files(item, user, creatives, documents):
 def content_new(request):
     form = ContentForm(request.POST or None, request.FILES or None, user=request.user)
     if request.method == "POST" and form.is_valid():
+        platforms = [c for c, _ in PLATFORMS if c in form.cleaned_data["platforms"]]  # keeps the fixed platform order
+        made = []
         with transaction.atomic():
-            item = form.save(commit=False)
-            item.created_by = request.user
-            item.assigned_to = item.assigned_to or request.user
-            item.save()
-            _store_files(item, request.user, form.cleaned_data["creatives"], form.cleaned_data["documents"])
-            MarketingActivity.objects.create(actor=request.user, verb="CREATED", text=f"{request.user} created '{item}'", url=f"/marketing/content/{item.pk}/", content=item)
-            log_audit("MARKETING_CONTENT_CREATED", request=request, obj=item, new={"platform": item.platform, "type": item.content_type})
-        messages.success(request, "Draft saved. Submit it for approval when it is ready.")
-        return redirect("marketing:content_detail", pk=item.pk)
+            for code in platforms:
+                item = form.save(commit=False) if not made else ContentItem(**{f: getattr(made[0], f) for f in ("title", "content_type", "campaign", "caption", "hashtags", "description", "target_audience", "planned_date", "assigned_to")})
+                item.platform = code
+                item.created_by = request.user
+                item.assigned_to = item.assigned_to or request.user
+                item.save()
+                for f in list(form.cleaned_data["creatives"] or []) + list(form.cleaned_data["documents"] or []):
+                    f.seek(0)  # the same uploaded file is stored once per platform draft
+                _store_files(item, request.user, form.cleaned_data["creatives"], form.cleaned_data["documents"])
+                MarketingActivity.objects.create(actor=request.user, verb="CREATED", text=f"{request.user} created '{item}' for {item.get_platform_display()}", url=f"/marketing/content/{item.pk}/", content=item)
+                log_audit("MARKETING_CONTENT_CREATED", request=request, obj=item, new={"platform": item.platform, "type": item.content_type})
+                made.append(item)
+        if len(made) == 1:
+            messages.success(request, "Draft saved. Submit it for approval when it is ready.")
+            return redirect("marketing:content_detail", pk=made[0].pk)
+        messages.success(request, f"{len(made)} drafts saved ({', '.join(i.get_platform_display() for i in made)}). Each one is approved and published separately - open each and submit it for approval.")
+        return redirect("marketing:content_list")
     return form_page(request, form, title="New social media content", submit="Save draft", multipart=True, breadcrumbs=[("Content", "/marketing/content/")], cancel_url="/marketing/content/",
-                     help_text="Save as a draft first, then submit for approval: Team Lead → Marketing Team Lead → Manager → Founder.")
+                     help_text="Save as a draft first, then submit for approval: Team Lead → Marketing Team Lead → Manager → Founder. Tick more than one platform to create a draft for each.")
 
 
 @viewer

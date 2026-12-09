@@ -10,7 +10,7 @@ from core.utils import today
 from taskboard.forms import TaskForm
 from taskboard.models import Task
 from . import access
-from .models import Campaign, ContentItem, DailyReport, InternEvaluation, MarketingFile, MarketingMetric, MarketingSettings
+from .models import PLATFORMS, Campaign, ContentItem, DailyReport, InternEvaluation, MarketingFile, MarketingMetric, MarketingSettings
 from .uploads import MarketingFilesField
 
 DATE = lambda: forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")  # noqa: E731
@@ -38,6 +38,12 @@ class ContentForm(BootstrapFormMixin, forms.ModelForm):
         self.fields["assigned_to"].queryset = team_queryset()
         self.fields["assigned_to"].required = False
         self.fields["assigned_to"].label = "Assigned employee"
+        if not self.instance.pk:
+            # New content can go to several platforms at once: one tick per platform (a separate draft is created for each, so each is approved and published on its own).
+            del self.fields["platform"]
+            plats = forms.MultipleChoiceField(choices=PLATFORMS, label="Platforms", widget=forms.CheckboxSelectMultiple, help_text="Tick every platform this content is for. A separate draft is created for each platform.",
+                                              error_messages={"required": "Choose at least one platform."})
+            self.fields = {k: v for k, v in [("title", self.fields["title"]), ("platforms", plats), *[(k, v) for k, v in self.fields.items() if k != "title"]]}
 
     def clean_hashtags(self):
         tags = self.cleaned_data["hashtags"].replace(",", " ").split()
@@ -50,13 +56,15 @@ class ContentForm(BootstrapFormMixin, forms.ModelForm):
 
     def clean(self):
         d = super().clean()
-        plat = d.get("platform")
-        if plat and d.get("caption") and len(d["caption"]) > CAPTION_LIMITS[plat]:
-            self.add_error("caption", f"{dict(ContentItem._meta.get_field('platform').choices)[plat]} captions can have at most {CAPTION_LIMITS[plat]} characters.")
-        if plat == "YOUTUBE" and d.get("title") and len(d["title"]) > 100:
-            self.add_error("title", "YouTube titles can have at most 100 characters.")
-        if d.get("content_type") in ("REEL", "SHORT_VIDEO", "STORY") and plat == "LINKEDIN" and d.get("content_type") == "REEL":
-            self.add_error("content_type", "LinkedIn does not support Reels - choose Short Video.")
+        labels = dict(PLATFORMS)
+        plats = d.get("platforms") if "platforms" in self.fields else ([d["platform"]] if d.get("platform") else [])
+        for plat in plats or []:
+            if d.get("caption") and len(d["caption"]) > CAPTION_LIMITS[plat]:
+                self.add_error("caption", f"{labels[plat]} captions can have at most {CAPTION_LIMITS[plat]} characters.")
+            if plat == "YOUTUBE" and d.get("title") and len(d["title"]) > 100:
+                self.add_error("title", "YouTube titles can have at most 100 characters.")
+            if plat == "LINKEDIN" and d.get("content_type") == "REEL":
+                self.add_error("content_type", "LinkedIn does not support Reels - choose Short Video (or untick LinkedIn).")
         files = d.get("creatives") or []
         from .uploads import classify
 

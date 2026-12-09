@@ -2166,3 +2166,9 @@ body {
 .e2e-notif-pop span { display: block; font-size: 0.8rem; color: #5b6470; }
 .notif-sound-toggle { color: #5b6470; line-height: 1; }
 @media (max-width: 767.98px) { #e2eNotifStack { top: 62px; right: 16px; left: 16px; width: auto; } }
+
+/* ---- Multi-checkbox fields (e.g. choose several platforms) ---- */
+.multi-check .form-check { display: flex; align-items: center; gap: 8px; padding: 6px 12px; margin: 0; border: 1px solid #dfe3ea; border-radius: 10px; background: #fff; }
+.multi-check .form-check-input { float: none; margin: 0; width: 1.1em; height: 1.1em; }
+.multi-check .form-check-label { margin: 0; font-weight: 500; }
+.multi-check .multi-check-all { background: #f1f4f9; border-style: dashed; }

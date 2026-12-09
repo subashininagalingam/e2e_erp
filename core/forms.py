@@ -20,7 +20,9 @@ class BootstrapFormMixin:
                 w.attrs.setdefault("max", "2100-12-31")
             elif isinstance(field, forms.TimeField) and isinstance(w, forms.TimeInput):
                 w.input_type, w.format = "time", "%H:%M"
-            if isinstance(w, forms.CheckboxInput):
+            if isinstance(w, forms.CheckboxSelectMultiple):
+                w.attrs["class"] = (w.attrs.get("class", "") + " form-check-input").strip()
+            elif isinstance(w, forms.CheckboxInput):
                 w.attrs["class"] = (w.attrs.get("class", "") + " form-check-input").strip()
             elif isinstance(w, (forms.Select, forms.SelectMultiple)):
                 w.attrs["class"] = (w.attrs.get("class", "") + " form-select").strip()

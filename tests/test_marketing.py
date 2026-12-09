@@ -342,7 +342,7 @@ class PublishingTests(MarketingBase):
 class ViewAndAccessTests(MarketingBase):
     def test_create_content_through_the_form_and_scoping(self):
         self.login(self.dme)
-        r = self.client.post("/marketing/content/new/", {"title": "Festival wishes", "platform": "FACEBOOK", "content_type": "FESTIVAL", "caption": "Happy festival", "hashtags": "#festival",
+        r = self.client.post("/marketing/content/new/", {"title": "Festival wishes", "platforms": ["FACEBOOK"], "content_type": "FESTIVAL", "caption": "Happy festival", "hashtags": "#festival",
                                                          "planned_date": str(today() + timedelta(days=5)), "creatives": SimpleUploadedFile("f.png", png_bytes(), content_type="image/png")})
         self.assertEqual(r.status_code, 302)
         item = ContentItem.objects.get(title="Festival wishes")
@@ -429,9 +429,38 @@ class UploadTests(MarketingBase):
         self.assertEqual(uploads.classify(SimpleUploadedFile("reel.mp4", b"\x00\x00\x00\x18ftypmp42" + b"\x00" * 40))[0], "VIDEO")
         self.assertEqual(uploads.classify(SimpleUploadedFile("brief.pdf", b"%PDF-1.4\n%..."))[0], "DOCUMENT")
 
+    def test_one_form_can_create_a_draft_per_selected_platform_each_with_the_creative(self):
+        self.login(self.dme)
+        r = self.client.post("/marketing/content/new/", {"title": "Launch day", "platforms": ["INSTAGRAM", "LINKEDIN", "FACEBOOK"], "content_type": "IMAGE", "caption": "We are live",
+                                                         "hashtags": "#live", "planned_date": str(today() + timedelta(days=2)),
+                                                         "creatives": SimpleUploadedFile("l.png", png_bytes(), content_type="image/png")})
+        self.assertEqual(r.status_code, 302)
+        items = ContentItem.objects.filter(title="Launch day").order_by("platform")
+        self.assertEqual([i.platform for i in items], ["FACEBOOK", "INSTAGRAM", "LINKEDIN"])
+        for i in items:
+            self.assertEqual((i.created_by, i.status, i.files.filter(is_creative=True).count(), i.caption), (self.dme, "DRAFT", 1, "We are live"))
+        workflow.submit(items[0], self.dme)  # a sibling draft is independently submittable
+
+    def test_platform_field_offers_select_all(self):
+        self.login(self.dme)
+        page = self.client.get("/marketing/content/new/").content.decode()
+        self.assertIn("data-select-all", page)
+        self.assertEqual(page.count('name="platforms"'), 4)
+
+    def test_at_least_one_platform_and_per_platform_limits_apply(self):
+        self.login(self.dme)
+        base = {"title": "T", "content_type": "IMAGE", "caption": "c", "planned_date": str(today()), "creatives": SimpleUploadedFile("a.png", png_bytes(), content_type="image/png")}
+        self.assertEqual(self.client.post("/marketing/content/new/", base).status_code, 200)
+        self.assertFalse(ContentItem.objects.filter(title="T").exists())
+        long_caption = dict(base, platforms=["FACEBOOK", "INSTAGRAM"], caption="x" * 2300, creatives=SimpleUploadedFile("a.png", png_bytes(), content_type="image/png"))
+        r = self.client.post("/marketing/content/new/", long_caption)
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "Instagram captions can have at most 2200")
+        self.assertFalse(ContentItem.objects.filter(title="T").exists())
+
     def test_reel_requires_a_video_file(self):
         self.login(self.dme)
-        r = self.client.post("/marketing/content/new/", {"title": "Reel", "platform": "INSTAGRAM", "content_type": "REEL", "caption": "c", "planned_date": str(today()),
+        r = self.client.post("/marketing/content/new/", {"title": "Reel", "platforms": ["INSTAGRAM"], "content_type": "REEL", "caption": "c", "planned_date": str(today()),
                                                          "creatives": SimpleUploadedFile("c.png", png_bytes(), content_type="image/png")})
         self.assertEqual(r.status_code, 200)
         self.assertFalse(ContentItem.objects.filter(title="Reel").exists())
