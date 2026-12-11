@@ -42,6 +42,8 @@ class TargetForm(BootstrapFormMixin, forms.ModelForm):
             d["bde"] = None
         if d.get("metric") == Target.EXPENSE_BUDGET and scope != Target.ORG:
             self.add_error("scope", "An expense budget applies to the whole organisation.")
+        if d.get("metric") == Target.CLIENT_REVENUE and d.get("course"):
+            self.add_error("course", "A course does not apply to client revenue.")
         pct_ = d.get("incentive_percent") or 0
         if pct_ < 0 or pct_ > 50:
             self.add_error("incentive_percent", "Enter a percentage between 0 and 50.")

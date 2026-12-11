@@ -9,21 +9,32 @@ ALL = tuple(code for code, _ in R.CHOICES)
 NAV = [
     ("Main", "Dashboard", "core:home", "speedometer2", ALL),
     ("Main", "Notifications", "core:notifications", "bell", ALL),
-    ("Admissions", "Admissions", "admissions:list", "mortarboard", (R.FOUNDER, R.MANAGER, R.BDE_HEAD, R.BDE, R.FINANCE)),
-    ("Admissions", "New Admission", "admissions:create", "plus-circle", R.ADMISSION_CREATORS),
-    ("Admissions", "Manager Queue", "admissions:manager_queue", "inbox", (R.MANAGER,)),
-    ("Admissions", "Founder Approval Center", "admissions:founder_center", "patch-check", (R.FOUNDER,)),
-    ("Admissions", "Courses", "admissions:course_list", "journal-bookmark", R.COURSE_VIEWERS),
-    ("Finance", "Payment Verification", "finance:payment_queue", "shield-check", (R.FOUNDER, R.FINANCE)),
-    ("Finance", "Financial Ledger", "finance:ledger", "journal-text", (R.FOUNDER, R.FINANCE)),
-    ("Finance", "Expenses", "finance:expense_list", "receipt", (R.FOUNDER, R.MANAGER, R.FINANCE, R.BDE_HEAD)),
-    ("Finance", "Expense Queue", "finance:expense_queue", "list-check", (R.FOUNDER, R.MANAGER)),
-    ("Finance", "Refunds", "finance:refund_list", "arrow-counterclockwise", (R.FOUNDER, R.FINANCE, R.MANAGER)),
-    ("Finance", "Invoices & Receipts", "invoices:list", "file-earmark-text", (R.FOUNDER, R.MANAGER, R.FINANCE)),
-    ("EMI", "EMI Plans", "emi:plan_list", "calendar2-check", (R.FOUNDER, R.MANAGER, R.FINANCE, R.BDE_HEAD, R.BDE)),
-    ("EMI", "Upcoming EMI", "emi:upcoming", "calendar-event", (R.FOUNDER, R.MANAGER, R.FINANCE, R.BDE_HEAD, R.BDE)),
-    ("EMI", "Overdue EMI", "emi:overdue", "exclamation-triangle", (R.FOUNDER, R.MANAGER, R.FINANCE, R.BDE_HEAD, R.BDE)),
-    ("EMI", "Reminder History", "emi:reminders", "bell", (R.FOUNDER, R.MANAGER, R.FINANCE)),
+    ("IT Training", "Admissions", "admissions:list", "mortarboard", (R.FOUNDER, R.MANAGER, R.BDE_HEAD, R.BDE, R.FINANCE)),
+    ("IT Training", "New Admission", "admissions:create", "plus-circle", R.ADMISSION_CREATORS),
+    ("IT Training", "Manager Queue", "admissions:manager_queue", "inbox", (R.MANAGER,)),
+    ("IT Training", "Founder Approval Center", "admissions:founder_center", "patch-check", (R.FOUNDER,)),
+    ("IT Training", "Courses", "admissions:course_list", "journal-bookmark", R.COURSE_VIEWERS),
+    ("Training Fees & EMI", "Payment Verification", "finance:payment_queue", "shield-check", (R.FOUNDER, R.FINANCE)),
+    ("Training Fees & EMI", "Financial Ledger", "finance:ledger", "journal-text", (R.FOUNDER, R.FINANCE)),
+    ("Training Fees & EMI", "Refunds", "finance:refund_list", "arrow-counterclockwise", (R.FOUNDER, R.FINANCE, R.MANAGER)),
+    ("Training Fees & EMI", "Invoices & Receipts", "invoices:list", "file-earmark-text", (R.FOUNDER, R.MANAGER, R.FINANCE)),
+    ("Training Fees & EMI", "EMI Plans", "emi:plan_list", "calendar2-check", (R.FOUNDER, R.MANAGER, R.FINANCE, R.BDE_HEAD, R.BDE)),
+    ("Training Fees & EMI", "Upcoming EMI", "emi:upcoming", "calendar-event", (R.FOUNDER, R.MANAGER, R.FINANCE, R.BDE_HEAD, R.BDE)),
+    ("Training Fees & EMI", "Overdue EMI", "emi:overdue", "exclamation-triangle", (R.FOUNDER, R.MANAGER, R.FINANCE, R.BDE_HEAD, R.BDE)),
+    ("Training Fees & EMI", "Reminder History", "emi:reminders", "bell", (R.FOUNDER, R.MANAGER, R.FINANCE)),
+    ("IT Services", "Clients", "admissions:client_list", "briefcase", (R.FOUNDER, R.MANAGER, R.BDE_HEAD, R.BDE, R.FINANCE)),
+    ("IT Services", "New Client", "admissions:client_create", "building-add", (R.FOUNDER, R.MANAGER, R.BDE_HEAD, R.BDE)),
+    ("IT Services", "Manager Queue", "admissions:client_manager_queue", "inbox", (R.MANAGER,)),
+    ("IT Services", "Founder Approval Center", "admissions:client_founder_center", "patch-check", (R.FOUNDER,)),
+    ("Services Fees & EMI", "Payment Verification", "admissions:client_payment_queue", "shield-check", (R.FOUNDER, R.FINANCE)),
+    ("Services Fees & EMI", "Financial Ledger", "admissions:client_ledger", "journal-text", (R.FOUNDER, R.FINANCE)),
+    ("Services Fees & EMI", "Invoices & Receipts", "admissions:client_bills", "file-earmark-text", (R.FOUNDER, R.MANAGER, R.BDE_HEAD, R.BDE, R.FINANCE)),
+    ("Services Fees & EMI", "EMI Plans", "admissions:client_plans", "calendar2-check", (R.FOUNDER, R.MANAGER, R.BDE_HEAD, R.BDE, R.FINANCE)),
+    ("Services Fees & EMI", "Upcoming EMI", "admissions:client_upcoming", "calendar-event", (R.FOUNDER, R.MANAGER, R.BDE_HEAD, R.BDE, R.FINANCE)),
+    ("Services Fees & EMI", "Overdue EMI", "admissions:client_overdue", "exclamation-triangle", (R.FOUNDER, R.MANAGER, R.BDE_HEAD, R.BDE, R.FINANCE)),
+    ("Services Fees & EMI", "Reminder History", "admissions:client_reminders", "bell", (R.FOUNDER, R.MANAGER, R.FINANCE)),
+    ("Company Finance", "Expenses", "finance:expense_list", "receipt", (R.FOUNDER, R.MANAGER, R.FINANCE, R.BDE_HEAD)),
+    ("Company Finance", "Expense Queue", "finance:expense_queue", "list-check", (R.FOUNDER, R.MANAGER)),
     ("Sales", "Targets", "targets:list", "bullseye", (R.FOUNDER, R.MANAGER, R.BDE_HEAD, R.BDE)),
     ("Sales", "Sales Performance", "targets:performance", "graph-up-arrow", (R.FOUNDER, R.MANAGER, R.BDE_HEAD, R.BDE)),
     ("Reports", "Reports", "reports:index", "bar-chart-line", (R.FOUNDER, R.MANAGER, R.FINANCE, R.BDE_HEAD)),
@@ -119,24 +130,37 @@ def erp_context(request):
     user = getattr(request, "user", None)
     if user is None or not user.is_authenticated:
         return {"org": OrganizationSettings.load()}
-    sections, by_name = {}, {}
+    sections, by_name, all_items = {}, {}, []
+    from . import business as B
+
+    biz = B.current(request)
+    hidden = B.SERVICES_ONLY if biz == B.TRAINING else B.TRAINING_ONLY
     for section, label, name, icon, allowed in NAV:
-        if user.role in allowed:
+        if user.role in allowed and name not in hidden:
             url = reverse(name)
-            active = request.path == url or (url != "/" and request.path.startswith(url) and name not in NO_PREFIX_MATCH)
-            item = {"label": label, "url": url, "icon": icon, "active": active}
+            item = {"label": label, "url": url, "icon": icon, "active": False, "_prefix": name not in NO_PREFIX_MATCH}
             sections.setdefault(section, []).append(item)
             by_name[name] = item
+            all_items.append(item)
+    # Highlight exactly ONE place: the link whose URL is the longest match for this page
+    # (so /admissions/clients/5/ lights up "Clients", not "Admissions" which is also a prefix).
+    path = request.path
+    matches = [it["url"] for it in all_items if path == it["url"] or (it["_prefix"] and it["url"] != "/" and path.startswith(it["url"]))]
+    best = max(matches, key=len) if matches else None
+    for it in all_items:
+        it["active"] = best is not None and it["url"] == best
     # Bottom tab bar on phones: the first four of these that this role may open (the fifth tab is always "Menu").
     tabs = []
     for name, label, icon in MOBILE_TAB_CANDIDATES:
+        if biz == B.SERVICES and name == "admissions:list":
+            name, label = "admissions:client_list", "Clients"
         if name in by_name and len(tabs) < 4:
             tabs.append({"label": label, "url": by_name[name]["url"], "icon": icon, "active": by_name[name]["active"]})
     from .models import Notification
 
     unread_qs = Notification.objects.filter(user=user, read_at__isnull=True)
     labels = dict(R.CHOICES)
-    ctx = {"org": OrganizationSettings.load(), "nav_sections": sections, "mobile_tabs": tabs, "unread_count": unread_qs.count(), "recent_notifications": list(unread_qs[:6]),
+    ctx = {"org": OrganizationSettings.load(), "show_business_switch": user.role in B.SWITCH_ROLES and B.switch_applies(request.path), "business": biz, "business_choices": B.CHOICES, "nav_sections": sections, "mobile_tabs": tabs, "unread_count": unread_qs.count(), "recent_notifications": list(unread_qs[:6]),
            "role_options": [(r, labels[r]) for r in sorted(user.role_set, key=lambda x: (x != user.primary_role, x)) if r in labels]}
     if user.role in R.STAFF:
         ctx["birthdays_today"] = birthdays_today()

@@ -35,7 +35,12 @@ class ReportFilterForm(BootstrapFormMixin, forms.Form):
 def index(request):
     groups = {}
     for r in builders.allowed_reports(request.user):
-        groups.setdefault("Finance & cash" if set(r.roles) == set(builders.FIN) else "Sales & operations", []).append(r)
+        name = "IT Services" if r.slug.startswith("client_") else ("Finance & cash" if set(r.roles) == set(builders.FIN) else "IT Training")
+        groups.setdefault(name, []).append(r)
+    from core import business as B
+
+    show = ("IT Services", "Finance & cash") if B.current(request) == B.SERVICES else ("IT Training", "Finance & cash")
+    groups = {k: groups[k] for k in show if k in groups}
     return render(request, "reports/index.html", {"title": "Reports & Download Center", "groups": groups,
                                                   "can_monthly": request.user.role in FIN, "month_default": today().strftime("%Y-%m")})
 

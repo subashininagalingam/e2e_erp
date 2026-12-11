@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load erp %}
 {% block content %}
-<div class="page-head"><div><h1>Finance Dashboard</h1><p class="text-muted">Verify actual receipts, record expense payments, follow up overdue EMI. You cannot approve your own transactions.</p></div></div>
+<div class="page-head"><div><h1>Finance Dashboard <small class="text-muted fs-6">IT Training</small></h1><p class="text-muted">Verify actual receipts, record expense payments, follow up overdue EMI. You cannot approve your own transactions.</p></div></div>
 {% include "partials/_cards.html" %}
 <div class="row g-3">
   <div class="col-lg-6"><div class="card"><div class="card-head"><h2>Payments awaiting verification</h2><a href="{% url 'finance:payment_queue' %}">Open queue</a></div>

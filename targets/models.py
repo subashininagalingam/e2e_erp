@@ -8,10 +8,11 @@ from django.db.models import Q
 class Target(models.Model):
     ORG, TEAM, BDE = "ORG", "TEAM", "BDE"
     SCOPES = [(ORG, "Organisation"), (TEAM, "BDE Team"), (BDE, "Individual BDE")]
-    REVENUE, ADMISSIONS, EMI_COLLECTION, EXPENSE_BUDGET = "REVENUE", "ADMISSIONS", "EMI_COLLECTION", "EXPENSE_BUDGET"
+    REVENUE, ADMISSIONS, EMI_COLLECTION, EXPENSE_BUDGET, CLIENT_REVENUE = "REVENUE", "ADMISSIONS", "EMI_COLLECTION", "EXPENSE_BUDGET", "CLIENT_REVENUE"
     METRICS = [
         (REVENUE, "Revenue (verified collections)"), (ADMISSIONS, "Approved admissions"),
         (EMI_COLLECTION, "EMI collections"), (EXPENSE_BUDGET, "Expense budget (paid expenses)"),
+        (CLIENT_REVENUE, "Client revenue (verified client collections)"),
     ]
     WEEK, MONTH, YEAR = "WEEK", "MONTH", "YEAR"
     PERIODS = [(WEEK, "Weekly (Mon-Sun)"), (MONTH, "Monthly"), (YEAR, "Annual (financial year)")]

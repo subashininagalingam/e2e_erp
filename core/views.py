@@ -21,10 +21,33 @@ from .viewkit import FilterForm, action, cell, form_page, render_table
 
 @login_required
 def home(request):
+    from . import business as B
+
+    if B.current(request) == B.SERVICES:
+        from admissions.client_dashboard import services_context
+
+        ctx = services_context(request)
+        template = ctx.pop("template")
+        ctx["title"] = "Dashboard"
+        return render(request, template, ctx)
     ctx = dashboards.DISPATCH[request.user.role](request)
     template = ctx.pop("template")
     ctx["title"] = "Dashboard"
     return render(request, template, ctx)
+
+
+@login_required
+@require_POST
+def switch_business(request):
+    from . import business as B
+
+    choice = request.POST.get("business")
+    if choice in (B.TRAINING, B.SERVICES) and request.user.role in B.SWITCH_ROLES:
+        request.session["business"] = choice
+        nxt = request.POST.get("next", "")
+        if nxt.startswith("/") and not nxt.startswith("//"):
+            return redirect(B.equivalent(nxt, choice))
+    return redirect("core:home")
 
 
 # ------------------------------------------------------------------ documents

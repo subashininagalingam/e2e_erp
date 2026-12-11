@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load erp %}
 {% block content %}
-<div class="page-head"><div><h1>Manager Dashboard</h1><p class="text-muted">Review BDE submissions and the evidence, then approve, reject (reason required) or request correction. Approved items go to the Founder for final approval.</p></div>
+<div class="page-head"><div><h1>Manager Dashboard <small class="text-muted fs-6">IT Training</small></h1><p class="text-muted">Review BDE submissions and the evidence, then approve, reject (reason required) or request correction. Approved items go to the Founder for final approval.</p></div>
   <div class="actions"><a class="btn btn-primary" href="{% url 'admissions:manager_queue' %}"><i class="bi bi-inbox"></i> Approval queue</a></div></div>
 {% include "partials/_cards.html" %}
 <div class="row g-3">

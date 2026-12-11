@@ -298,6 +298,60 @@ def emi_collection(ctx):
                         ["", "", "", "", "", "", "Total", _sumcol(rows, 7)], {7}, [], _label(ctx))
 
 
+# ------------------------------------------------------------------ clients
+def _clients(ctx):
+    from admissions.client_metrics import scope_clients
+    from admissions.models import Client
+
+    return scope_clients(ctx.user, Client.objects.select_related("created_by"))
+
+
+@register("client_register", "Client Register", "IT-services clients with project value, verified received and outstanding.", ALL_SALES, "none", ["DRAFT", "PENDING", "APPROVED", "REJECTED", "CORRECTION", "CANCELLED"])
+def client_register(ctx):
+    qs = _clients(ctx).prefetch_related("installments")
+    if ctx.status:
+        qs = qs.filter(status=ctx.status)
+    if ctx.start:
+        qs = qs.filter(created_at__date__gte=ctx.start)
+    if ctx.end:
+        qs = qs.filter(created_at__date__lte=ctx.end)
+    rows = [[c.client_code, c.name, c.get_service_type_display(), c.project_title, c.project_value, c.advance_amount, c.verified_received(), c.outstanding(), c.get_status_display(), str(c.created_by)] for c in qs.order_by("client_code")]
+    return ReportResult("Client Register", ["Code", "Client", "Service", "Project", "Project value", "Advance claimed", "Verified received", "Outstanding", "Status", "Created by"], rows,
+                        ["", "", "", "Total", _sumcol(rows, 4), _sumcol(rows, 5), _sumcol(rows, 6), _sumcol(rows, 7), "", ""], {4, 5, 6, 7}, ["Outstanding counts only verified money."], _label(ctx))
+
+
+def _client_inst_rows(ctx, overdue):
+    from admissions.models import Client, ClientInstallment
+
+    qs = ClientInstallment.objects.filter(client__in=_clients(ctx).filter(status=Client.APPROVED), paid_on__isnull=True).select_related("client", "client__created_by")
+    qs = qs.filter(due_date__lt=today()) if overdue else _rng(qs, "due_date", ctx)
+    return [[i.client.client_code, i.client.name, i.client.project_title, f"#{i.number}", i.due_date, i.outstanding, i.get_status_display(), str(i.client.created_by)]
+            for i in qs.order_by("due_date")]
+
+
+_CI_HEAD = ["Code", "Client", "Project", "Instalment", "Due date", "Outstanding", "Status", "Created by"]
+
+
+@register("client_emi_due", "Client Instalments Due", "Unpaid client instalments falling due in the selected period.", ALL_SALES)
+def client_emi_due(ctx):
+    rows = _client_inst_rows(ctx, False)
+    return ReportResult("Client Instalments Due", _CI_HEAD, rows, ["", "", "", "", "Total", _sumcol(rows, 5), "", ""], {5}, [], _label(ctx))
+
+
+@register("client_emi_overdue", "Client Instalments Overdue", "Client instalments past their due date and still unpaid.", ALL_SALES, "none")
+def client_emi_overdue(ctx):
+    rows = _client_inst_rows(ctx, True)
+    return ReportResult("Client Instalments Overdue", _CI_HEAD, rows, ["", "", "", "", "Total", _sumcol(rows, 5), "", ""], {5}, [f"As of {today():%d %b %Y}."], "")
+
+
+@register("client_collection", "Client Collections", "Verified client money received (advances and instalments).", MGR)
+def client_collection(ctx):
+    from admissions.client_metrics import collection_entries
+
+    rows = [[d, c.client_code, c.name, kind, method, ref, amt] for d, c, kind, amt, method, ref in collection_entries(ctx.start, ctx.end)]
+    return ReportResult("Client Collections", ["Date", "Code", "Client", "Type", "Method", "Reference", "Amount (Rs.)"], rows, ["", "", "", "", "", "Total", _sumcol(rows, 6)], {6}, [], _label(ctx))
+
+
 # ---------------------------------------------------- invoices / refunds etc.
 @register("invoice_register", "Invoice Register", "All issued fee invoices, receipts and credit notes.", FIN, "month", [s for s, _ in Invoice.STATUSES])
 def invoice_register(ctx):

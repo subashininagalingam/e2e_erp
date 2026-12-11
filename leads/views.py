@@ -173,7 +173,9 @@ def lead_detail(request, pk):
                                                 "conv_form": ConversationForm(lead=lead), "status_form": StatusForm(lead=lead), "breadcrumbs": [("Leads", "/leads/list/")],
                                                 "stages": [(c, lbl) for c, lbl in Lead.stage_choices(lead.line) if c != Lead.LOST], "today": today(),
                                                 "can_assign": services.assignable_targets(request.user).exists(), "bulk": BulkAssignForm(actor=request.user),
-                                                "can_admit": lead.line == Lead.TRAINING and lead.status == Lead.WON and request.user.role == R.BDE})
+                                                "can_admit": lead.line == Lead.TRAINING and lead.status == Lead.WON and request.user.role == R.BDE,
+                                                "can_client": lead.line == Lead.SERVICES and lead.status == Lead.WON and request.user.role in (R.FOUNDER, R.MANAGER, R.BDE_HEAD, R.BDE)
+                                                and not hasattr(lead, "client"), "client": getattr(lead, "client", None)})
 
 
 @lead_roles

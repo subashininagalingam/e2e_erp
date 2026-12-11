@@ -2,7 +2,7 @@
 {% load erp %}
 {% block content %}
 <div class="page-head">
-  <div><h1>Founder Dashboard</h1><p class="text-muted">Period: <b>{{ period.0|date:"d M Y" }}</b> to <b>{{ period.1|date:"d M Y" }}</b>. Only <b>verified</b> money is counted as income. Net cash movement = verified inflow − paid outflow (not accounting profit).</p></div>
+  <div><h1>Founder Dashboard <small class="text-muted fs-6">IT Training</small></h1><p class="text-muted">Period: <b>{{ period.0|date:"d M Y" }}</b> to <b>{{ period.1|date:"d M Y" }}</b>. Only <b>verified</b> money is counted as income. Net cash movement = verified inflow − paid outflow (not accounting profit).</p></div>
   <div class="actions"><a class="btn btn-primary" href="{% url 'admissions:founder_center' %}"><i class="bi bi-patch-check"></i> Approval Center</a><a class="btn btn-outline-secondary" href="{% url 'reports:index' %}"><i class="bi bi-download"></i> Reports</a></div>
 </div>
 <form method="get" class="card filter-bar">

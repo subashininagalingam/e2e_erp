@@ -99,7 +99,7 @@ def render_pdf(invoice):
     org = OrganizationSettings.load()
     buf = io.BytesIO()
     doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=16 * mm, rightMargin=16 * mm, topMargin=14 * mm, bottomMargin=18 * mm,
-                            title=f"{TITLES[invoice.doc_type]} {invoice.number or 'DRAFT'}", author=org.org_name)
+                            title=f"{getattr(invoice, 'title_text', None) or TITLES[invoice.doc_type]} {invoice.number or 'DRAFT'}", author=org.org_name)
     ss = getSampleStyleSheet()
     small = ParagraphStyle("small", parent=ss["Normal"], fontSize=8.5, textColor=GREY, leading=11)
     body = ParagraphStyle("body", parent=ss["Normal"], fontSize=9.5, leading=13)
@@ -129,13 +129,13 @@ def render_pdf(invoice):
     header = Table([[brand_cell, Paragraph("<br/>".join(contact), ParagraphStyle("c", parent=small, alignment=2, leading=12))]], colWidths=[95 * mm, 83 * mm])
     header.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LINEBELOW", (0, 0), (-1, 0), 1.5, GREEN), ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
                                 ("LEFTPADDING", (0, 0), (0, 0), 0), ("RIGHTPADDING", (1, 0), (1, 0), 0)]))
-    story += [header, Spacer(1, 6 * mm), Paragraph(TITLES[invoice.doc_type] + (" (REVISED)" if invoice.revision else ""), title), Spacer(1, 2 * mm)]
+    story += [header, Spacer(1, 6 * mm), Paragraph(getattr(invoice, "title_text", None) or TITLES[invoice.doc_type] + (" (REVISED)" if invoice.revision else ""), title), Spacer(1, 2 * mm)]
 
     adm = invoice.admission
     meta_rows = [
         [Paragraph("Document No", small), Paragraph(invoice.number or "DRAFT - not issued", bold),
          Paragraph("Issue date", small), Paragraph(f"{invoice.issue_date:%d %b %Y}" if invoice.issue_date else "-", bold)],
-        [Paragraph("Student ID", small), Paragraph(adm.student.student_id, bold),
+        [Paragraph(getattr(invoice, "id_label", "Student ID"), small), Paragraph(adm.student.student_id, bold),
          Paragraph("Due date", small), Paragraph(f"{invoice.due_date:%d %b %Y}" if invoice.due_date else "-", bold)],
     ]
     meta = Table(meta_rows, colWidths=[28 * mm, 62 * mm, 28 * mm, 60 * mm])
@@ -145,7 +145,7 @@ def render_pdf(invoice):
     bill = [Paragraph("<b>Billed to</b>", small), Paragraph(invoice.bill_to_name, bold), Paragraph(invoice.bill_to_email, body)]
     if invoice.bill_to_mobile:
         bill.append(Paragraph(f"Mobile: {invoice.bill_to_mobile}", body))
-    course = [Paragraph("<b>Course</b>", small), Paragraph(adm.course_name or adm.course.name, bold)]
+    course = [Paragraph(f"<b>{getattr(invoice, 'item_label', 'Course')}</b>", small), Paragraph(adm.course_name or adm.course.name, bold)]
     if adm.batch_name:
         course.append(Paragraph(f"Batch: {adm.batch_name}", body))
     two = Table([[bill, course]], colWidths=[89 * mm, 89 * mm])
@@ -176,7 +176,7 @@ def render_pdf(invoice):
         sums.append(["Outstanding balance", money(invoice.balance)])
     elif invoice.doc_type in ("RECEIPT", "EMI_RECEIPT"):
         sums.append(["Amount received (verified)", money(invoice.amount_received)])
-        sums.append(["Remaining balance on admission", money(invoice.balance)])
+        sums.append([getattr(invoice, "balance_label", "Remaining balance on admission"), money(invoice.balance)])
     totals = Table(sums, colWidths=[118 * mm, 60 * mm], hAlign="RIGHT")
     last = len(sums) - 1
     totals.setStyle(TableStyle([

@@ -318,10 +318,10 @@ def visible_leads(user):
 
 
 def assignable_targets(actor):
-    """Who this person may hand leads to. Founder/Manager: BDE Leads, any executive/intern/employee, and each other (Founder / Manager). BDE Lead: only their own team."""
+    """Who this person may hand leads to. Founder/Manager: BDE Leads, any executive/intern/employee, and Founder / Manager (themselves included). BDE Lead: only their own team."""
     base = User.objects.filter(is_active=True, role__in=(R.BDE_HEAD, R.BDE, R.INTERN, R.EMPLOYEE)).exclude(pk=actor.pk)
     if actor.role in R.LEAD_MANAGERS:
-        top = User.objects.filter(is_active=True, role__in=(R.FOUNDER, R.MANAGER)).exclude(pk=actor.pk)
+        top = User.objects.filter(is_active=True, role__in=(R.FOUNDER, R.MANAGER))  # includes the person themselves: a Founder / Manager may keep leads personally
         return (base | top).distinct().order_by("role", "first_name", "username")
     if actor.role == R.BDE_HEAD:
         return base.filter(reports_to=actor).order_by("first_name", "username")
@@ -329,6 +329,8 @@ def assignable_targets(actor):
 
 
 def _mail_assignment(target, actor, n, what):
+    if target.pk == actor.pk:  # assigning to yourself needs no "assigned to you" notification / email
+        return
     notify(target, f"{n} lead(s) assigned to you", f"{actor} assigned {n} lead(s) from {what}.", url="/leads/", kind="LEAD")
     if target.email:
         queue_email(to=target.email, subject=f"{n} lead(s) assigned to you", heading="New leads assigned", lines=[f"{actor} assigned {n} lead(s) from {what} to you."],

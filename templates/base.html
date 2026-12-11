@@ -13,6 +13,14 @@
   <link href="{% static 'vendor/bootstrap-icons/bootstrap-icons.min.css' %}" rel="stylesheet">
   <link href="{% static 'vendor/aos/aos.css' %}" rel="stylesheet">
   <link href="{% static 'css/app.css' %}" rel="stylesheet">
+  <style>
+/* IT Training / IT Services selector */
+.biz-switch { display: inline-flex; background: #eef0f4; border: 1px solid #dfe3ea; border-radius: 999px; padding: 3px; gap: 2px; margin-left: .25rem; }
+.biz-switch button { border: 0; background: transparent; color: #4a5160; font-weight: 600; font-size: .82rem; padding: .3rem .8rem; border-radius: 999px; display: inline-flex; align-items: center; gap: .35rem; white-space: nowrap; cursor: pointer; }
+.biz-switch button.on { background: #14171d; color: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); }
+.biz-switch button:not(.on):hover { background: #fff; }
+@media (max-width: 575.98px) { .biz-switch button { padding: .3rem .55rem; font-size: .75rem; } .biz-switch button span { display: none; } .biz-switch button.on span { display: inline; } }
+  </style>
   {% block head %}{% endblock %}
 </head>
 <body>
@@ -49,6 +57,11 @@
       {% for label, url in breadcrumbs %} / <a href="{{ url }}">{{ label }}</a>{% endfor %}
       {% if title and title != "Dashboard" %} / <span class="text-dark">{{ title }}</span>{% endif %}
     </div>
+    {% if show_business_switch %}
+    <form method="post" action="{% url 'core:switch_business' %}" class="biz-switch" aria-label="Switch business">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+      {% for key, label in business_choices %}<button type="submit" name="business" value="{{ key }}" class="{% if business == key %}on{% endif %}" {% if business == key %}aria-current="true"{% endif %}><i class="bi bi-{% if key == 'TRAINING' %}mortarboard{% else %}briefcase{% endif %}"></i><span>{{ label }}</span></button>{% endfor %}
+    </form>
+    {% endif %}
     {% if att %}
     <div class="att-widget st-{{ att.state }}" title="Today's attendance">
       {% if att.on_lunch %}

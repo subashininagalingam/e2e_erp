@@ -45,6 +45,10 @@ def actual_for(target):
         return metrics.collections(s, e, emi_only=True, **kw)
     if target.metric == Target.EXPENSE_BUDGET:
         return metrics.paid_expenses(s, e)
+    if target.metric == Target.CLIENT_REVENUE:
+        from admissions.client_metrics import client_collections
+
+        return client_collections(s, e, bde=kw["bde"], team=kw["team"])
     from admissions.models import Admission
 
     qs = Admission.objects.filter(status=Admission.APPROVED, approved_at__date__gte=s, approved_at__date__lte=e)

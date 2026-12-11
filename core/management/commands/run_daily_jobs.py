@@ -22,6 +22,9 @@ class Command(BaseCommand):
 
         self.stdout.write(f"EMI statuses changed: {emi.refresh_all_statuses()}")
         self.stdout.write(f"EMI reminders: {emi.run_reminders()}")
+        from admissions.client_reminders import run_client_reminders
+
+        self.stdout.write(f"Client instalment reminders: {run_client_reminders()}")
         self.stdout.write(f"Target emails: {targets.evaluate_targets()}")
         self.stdout.write(f"Failed emails retried: {retry_failed_emails()}")
         from hr import services as hr_services

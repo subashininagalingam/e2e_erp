@@ -138,7 +138,7 @@ def manager_context(request):
         _card("Expenses to review", Expense.objects.filter(status=Expense.SUBMITTED).count(), "receipt", "warning"),
         _card("Collected this month", rs(metrics.collections(s, e)), "cash-coin", "success", "Verified, net"),
     ]
-    targets = [target_services.progress(t) for t in target_services.visible_targets(request.user).filter(period_start__lte=today(), period_end__gte=today())]
+    targets = [target_services.progress(t) for t in target_services.visible_targets(request.user).exclude(metric=Target.CLIENT_REVENUE).filter(period_start__lte=today(), period_end__gte=today())]
     return {"template": "core/dashboard_manager.html", "cards": cards, "pending": pending[:10],
             "recent": Admission.objects.exclude(status=Admission.DRAFT).select_related("student", "bde").order_by("-updated_at")[:8],
             "bde_rows": _bde_table(User.objects.filter(role__in=[R.BDE, R.BDE_HEAD], is_active=True), s, e), "targets": targets}
@@ -169,7 +169,7 @@ def head_context(request):
     cnt = {r["status"]: r["n"] for r in qs.values("status").annotate(n=Count("id"))}
     claimed = qs.exclude(status__in=[Admission.REJECTED, Admission.CANCELLED, Admission.DRAFT]).aggregate(t=Sum("initial_amount"))["t"] or ZERO
     verified = Payment.objects.filter(admission__in=qs, status=Payment.VERIFIED).aggregate(t=Sum("amount"))["t"] or ZERO
-    targets = [target_services.progress(t) for t in target_services.visible_targets(user).filter(period_start__lte=today(), period_end__gte=today())]
+    targets = [target_services.progress(t) for t in target_services.visible_targets(user).exclude(metric=Target.CLIENT_REVENUE).filter(period_start__lte=today(), period_end__gte=today())]
     cards = [
         _card("Team admissions", qs.count(), "mortarboard", "primary"),
         _card("Pending manager review", cnt.get(Admission.MANAGER_REVIEW, 0), "inbox", "warning"),
@@ -198,7 +198,7 @@ def bde_context(request):
         _card("Approved", qs.filter(status=Admission.APPROVED).count(), "check-circle", "success"),
         _card("Rejected / correction", qs.filter(status__in=[Admission.REJECTED, Admission.CORRECTION]).count(), "x-circle", "danger"),
     ]
-    targets = [target_services.progress(t) for t in target_services.visible_targets(user).filter(period_start__lte=today(), period_end__gte=today())]
+    targets = [target_services.progress(t) for t in target_services.visible_targets(user).exclude(metric=Target.CLIENT_REVENUE).filter(period_start__lte=today(), period_end__gte=today())]
     attention = []
     for a in qs.filter(status__in=[Admission.CORRECTION, Admission.REJECTED]).select_related("student")[:10]:
         last = ApprovalRecord.objects.filter(object_type="admission", object_id=a.pk).exclude(action="SUBMIT").order_by("-created_at").first()

@@ -259,12 +259,17 @@ class LeadTests(HRBase):
     def test_founder_and_manager_can_be_the_assignee_of_an_uploaded_sheet(self):
         self.assertIn(self.manager, lead_services.assignable_targets(self.founder))
         self.assertIn(self.founder, lead_services.assignable_targets(self.manager))
-        self.assertNotIn(self.founder, lead_services.assignable_targets(self.founder))  # never yourself
+        self.assertIn(self.founder, lead_services.assignable_targets(self.founder))  # a Founder / Manager can assign leads to themselves
+        self.assertIn(self.manager, lead_services.assignable_targets(self.manager))
         self.assertNotIn(self.founder, lead_services.assignable_targets(self.head))  # a BDE Lead still only hands leads to their own team
         parsed = lead_services.parse_sheet(self.sheet([("Mani", "9876522222", "", "", "", "")]), Lead.TRAINING)
         batch = lead_services.import_sheet(self.founder, parsed, line=Lead.TRAINING, name="For manager", file_name="m.xlsx", source="Excel", owner=self.manager)
         lead = Lead.objects.get(batch=batch)
         self.assertEqual((lead.owner, lead.assigned_by), (self.manager, self.founder))
+        mine = lead_services.parse_sheet(self.sheet([("Self", "9876533333", "", "", "", "")]), Lead.TRAINING)
+        b2 = lead_services.import_sheet(self.founder, mine, line=Lead.TRAINING, name="Mine", file_name="s.xlsx", source="Excel", owner=self.founder)
+        self.assertEqual(Lead.objects.get(batch=b2).owner, self.founder)
+        self.assertEqual(lead_services.assign(self.founder, [Lead.objects.get(batch=batch).pk], self.founder), 1)  # re-assign an existing lead to myself
         # and the dropdown on the upload page lists them
         self.login(self.founder)
         self.assertIn(self.manager.get_full_name() or self.manager.username, self.client.get("/leads/import/").content.decode())

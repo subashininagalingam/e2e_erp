@@ -2172,3 +2172,10 @@ body {
 .multi-check .form-check-input { float: none; margin: 0; width: 1.1em; height: 1.1em; }
 .multi-check .form-check-label { margin: 0; font-weight: 500; }
 .multi-check .multi-check-all { background: #f1f4f9; border-style: dashed; }
+
+/* IT Training / IT Services selector */
+.biz-switch { display: inline-flex; background: #eef0f4; border: 1px solid var(--border, #dfe3ea); border-radius: 999px; padding: 3px; gap: 2px; margin-left: .25rem; }
+.biz-switch button { border: 0; background: transparent; color: #4a5160; font-weight: 600; font-size: .82rem; padding: .3rem .8rem; border-radius: 999px; display: inline-flex; align-items: center; gap: .35rem; white-space: nowrap; cursor: pointer; }
+.biz-switch button.on { background: #14171d; color: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); }
+.biz-switch button:not(.on):hover { background: #fff; }
+@media (max-width: 575.98px) { .biz-switch button { padding: .3rem .55rem; font-size: .75rem; } .biz-switch button span { display: none; } .biz-switch button.on span { display: inline; } }
