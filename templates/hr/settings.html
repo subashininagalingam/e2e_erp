@@ -15,6 +15,10 @@ document.getElementById("useHere").addEventListener("click", function () {
   if (!navigator.geolocation) { msg.textContent = "This browser cannot read the location."; return; }
   msg.textContent = "Reading your location...";
   navigator.geolocation.getCurrentPosition(function (p) {
+    if (p.coords.accuracy > 150) {  // a laptop without GPS reports a city-level guess; saving that would put the office in the wrong place
+      msg.innerHTML = '<span class="text-danger">This device only knows its location to about ' + Math.round(p.coords.accuracy) + ' m, which is too rough to mark the office. Open this page on a phone while standing in the office, or copy the coordinates from Google Maps (right-click the office, click the numbers) and paste them into Office latitude / longitude above.</span>';
+      return;
+    }
     document.getElementById("id_office_lat").value = p.coords.latitude.toFixed(6);
     document.getElementById("id_office_lng").value = p.coords.longitude.toFixed(6);
     ["id_office_lat", "id_office_lng"].forEach(function (id) { document.getElementById(id).dispatchEvent(new Event("input", { bubbles: true })); });  // wakes the Save button
