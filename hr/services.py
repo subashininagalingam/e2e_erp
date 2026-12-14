@@ -3,7 +3,7 @@ import calendar
 import math
 import math
 from collections import defaultdict
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time as dtime, timedelta
 from decimal import Decimal
 
 from django.db import IntegrityError, transaction
@@ -133,11 +133,29 @@ def recompute(att, cfg=None):
     return att
 
 
+FOUNDER_AUTO_CHECKOUT = dtime(21, 0)  # the Founder is checked out automatically at 9 PM
+
+
+def close_founder_sessions(now=None):
+    """Check the Founder out at 9 PM if they are still checked in (work or lunch). Returns how many sessions were closed."""
+    now = now or timezone.now()
+    cfg = HRSettings.load()
+    n = 0
+    for s in AttendanceSession.objects.filter(check_out__isnull=True, attendance__user__role="FOUNDER").select_related("attendance"):
+        cutoff = _aware(s.attendance.date, FOUNDER_AUTO_CHECKOUT)
+        if now >= cutoff:
+            s.check_out, s.auto_closed = max(cutoff, s.check_in), True
+            s.save(update_fields=["check_out", "auto_closed"])
+            recompute(s.attendance, cfg)
+            n += 1
+    return n
+
+
 def close_stale_sessions(now=None):
     """Close sessions left open on an earlier day (employee forgot to check out). Returns how many were closed."""
     now = now or timezone.now()
     cfg = HRSettings.load()
-    n = 0
+    n = close_founder_sessions(now)
     for s in AttendanceSession.objects.filter(check_out__isnull=True, attendance__date__lt=timezone.localdate(now)).select_related("attendance"):
         end = max(_aware(s.attendance.date, shift_for(s.attendance.user, cfg)[1]), s.check_in)
         s.check_out, s.auto_closed = end, True
@@ -261,6 +279,35 @@ def check_out(user, geo=None):
 
 
 @transaction.atomic
+def geo_ping(user, geo, strikes=1):
+    """Position report from an open page. Checks the person out automatically once they are clearly outside the office radius.
+
+    Returns "OUT" when that happened, otherwise "IN" / "IGNORED" (no rule, lunch, on duty, work from home, no session, or a reading that is too rough to trust).
+    `strikes` is how many readings in a row the page has seen outside the radius; two are needed so a single GPS jump never ends someone's day.
+    """
+    sess = open_session(user)
+    cfg = HRSettings.load()
+    if not sess or sess.kind != AttendanceSession.WORK or not fence_active(cfg) or sess.attendance.on_duty or effective_work_mode(user, sess.attendance.date) == "WFH":
+        return "IGNORED"
+    if not geo or geo.get("lat") is None:
+        return "IGNORED"
+    acc = geo.get("accuracy")
+    if acc is not None and acc > cfg.max_gps_accuracy_m:
+        return "IGNORED"
+    dist = office_distance(cfg, geo)
+    if dist <= cfg.geofence_meters or strikes < 2:
+        return "IN" if dist <= cfg.geofence_meters else "OUTSIDE"
+    sess.out_lat, sess.out_lng, sess.out_distance_m, sess.out_in_office, sess.auto_closed = geo["lat"], geo["lng"], dist, False, True
+    sess.save(update_fields=["out_lat", "out_lng", "out_distance_m", "out_in_office", "auto_closed"])
+    _switch(user, AttendanceSession.WORK)
+    from core.notifications import notify
+
+    notify(user, "Checked out automatically", f"You moved about {int(dist)} m away from {cfg.office_name} (limit {cfg.geofence_meters} m), so your attendance was closed. "
+           "Working elsewhere? Check in again with 'On duty'.", url="/hr/me/", kind="HR")
+    return "OUT"
+
+
+@transaction.atomic
 def start_lunch(user):
     sess = open_session(user)
     if not sess or sess.kind != AttendanceSession.WORK:
@@ -285,6 +332,8 @@ def today_state(user):
     state: NONE (not in yet) | WORKING | LUNCH | OUT.  The work clock runs only while WORKING (`base_seconds` = closed work today,
     the page adds the live session); the lunch countdown runs while LUNCH.
     """
+    if user.role == "FOUNDER":
+        close_founder_sessions()  # 9 PM auto check-out is applied the moment the Founder next opens a page, even without the scheduler
     cfg = HRSettings.load()
     d = today()
     att = Attendance.objects.filter(user=user, date=d).prefetch_related("sessions").first()
@@ -309,6 +358,8 @@ def today_state(user):
         "stale": bool(live and live.attendance.date < d),
         "on_duty": bool(att and att.on_duty), "duty_note": att.duty_note if att else "", "fence_active": fence_active(cfg),
         "work_mode": effective_work_mode(user, d), "lunch_warn_seconds": cfg.lunch_warn_minutes * 60,
+        # the browser keeps sending its position while this is true, so the person is checked out if they walk away from the office
+        "geo_watch": bool(working and fence_active(cfg) and not (att and att.on_duty) and effective_work_mode(user, d) != "WFH"),
     }
     # (state["fence_active"] is the office rule; templates also check work_mode before asking the browser for a location)
 

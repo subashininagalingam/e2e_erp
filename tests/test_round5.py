@@ -1220,7 +1220,7 @@ class SmokeTests(R5Base):
         for url in ("/learn/tests/", "/learn/tests/new/", "/learn/projects/", "/learn/leave/"):
             for u in (self.trainer, self.tlead, self.founder, self.hr):
                 self.login(u)
-                want = 403 if (url.endswith("/new/") and u in (self.founder, self.hr)) else 200  # only trainers create tests
+                want = 403 if (url.endswith("/new/") and u == self.hr) else 200  # trainers create tests; the Founder (super admin) may too
                 self.assertEqual(self.client.get(url).status_code, want, (u.username, url))
         for url in ("/learn/validations/", "/learn/projects/", "/learn/projects/new/", "/learn/leave/", "/learn/leave/new/", "/"):
             self.login(self.u1)

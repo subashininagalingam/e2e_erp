@@ -17,11 +17,12 @@ from core.permissions import role_required
 from core.utils import paginate, today
 from core.viewkit import FilterForm, action, cell, form_page, render_table
 from . import services
-from .forms import BulkAssignForm, ConversationForm, ImportForm, LeadForm, StatusForm
-from .models import Lead, LeadActivity, LeadBatch
+from .forms import BulkAssignForm, ConversationForm, ImportForm, LeadForm, SalesDailyReportForm, StatusForm
+from .models import Lead, LeadActivity, LeadBatch, SalesDailyReport
 
 lead_roles = role_required(*R.LEAD_ROLES)
 managers = role_required(*R.LEAD_MANAGERS)
+uploaders = role_required(*R.LEAD_MANAGERS, *R.MARKETING_ROLES)  # sheet upload: Founder / Manager and the marketing team
 BADGE = {Lead.NEW: "SUBMITTED", Lead.CONTACTED: "SUBMITTED", Lead.QUALIFIED: "ACTIVE", Lead.DEMO: "ACTIVE", Lead.PROPOSAL: "ACTIVE", Lead.NEGOTIATION: "ACTIVE", Lead.WON: "APPROVED", Lead.LOST: "REJECTED"}
 
 
@@ -227,8 +228,14 @@ def followups(request):
 
 
 # ================================================================== sheet import
-@managers
-def import_start(request):
+def _mk(request, mk):
+    """Marketing staff always use the Marketing > Lead Generation flavour of the upload; Founder / Manager use whichever page they came from."""
+    return mk or request.user.role in R.MARKETING_ROLES
+
+
+@uploaders
+def import_start(request, mk=False):
+    mk = _mk(request, mk)
     form = ImportForm(request.POST or None, request.FILES or None, actor=request.user)
     if request.method == "POST" and form.is_valid():
         f = form.cleaned_data["file"]
@@ -239,42 +246,57 @@ def import_start(request):
         else:
             f.seek(0)
             path = services.stash_upload(f)
-            target = form.cleaned_data["assign_to"]
-            request.session["lead_import"] = {"path": path, "line": form.cleaned_data["line"], "name": form.cleaned_data["batch_name"], "file_name": f.name, "target": target.pk if target else None}
+            target = form.cleaned_data.get("assign_to")
+            camp = form.cleaned_data.get("campaign")
+            request.session["lead_import"] = {"path": path, "line": form.cleaned_data["line"], "name": form.cleaned_data["batch_name"], "file_name": f.name, "target": target.pk if target else None,
+                                              "mk": mk, "source": form.cleaned_data.get("source") or "", "campaign": camp.pk if camp else None}
             return render(request, "leads/import_preview.html", {"title": "Check the sheet", "parsed": parsed, "preview": parsed, "line": form.cleaned_data["line"], "line_label": dict(Lead.LINES)[form.cleaned_data["line"]],
                                                                 "batch_name": form.cleaned_data["batch_name"], "target": target, "samples": parsed["rows"][:25], "labels": services.FIELD_LABELS,
                                                                 "mapped": [(services.FIELD_LABELS[k], parsed["headers"][i]) for k, i in parsed["mapping"].items()],
-                                                                "breadcrumbs": [("Leads", "/leads/"), ("Upload sheet", "/leads/import/")]})
-    return render(request, "leads/import.html", {"form": form, "title": "Upload a lead sheet", "breadcrumbs": [("Leads", "/leads/")]})
+                                                                "mk": mk, "source_label": dict(Lead.SOURCES).get(form.cleaned_data.get("source") or "", ""), "campaign": camp,
+                                                                "breadcrumbs": [("Marketing", "/marketing/"), ("Lead Generation", "/marketing/leads/")] if mk else [("Leads", "/leads/"), ("Upload sheet", "/leads/import/")]})
+    return render(request, "leads/import.html", {"form": form, "mk": mk, "title": "Upload a lead sheet", "breadcrumbs": [("Marketing", "/marketing/"), ("Lead Generation", "/marketing/leads/")] if mk else [("Leads", "/leads/")]})
 
 
-@managers
+@uploaders
 @require_POST
-def import_confirm(request):
+def import_confirm(request, mk=False):
     st = request.session.pop("lead_import", None)
+    mk = _mk(request, mk) or bool(st and st.get("mk"))
+    back = "marketing:leads_import" if mk else "leads:import"
     if not st:
         messages.error(request, "The upload expired. Please upload the sheet again.")
-        return redirect("leads:import")
+        return redirect(back)
     try:
         f = services.open_stash(st["path"])
     except Exception:
         messages.error(request, "The uploaded sheet is no longer available. Please upload it again.")
-        return redirect("leads:import")
+        return redirect(back)
     try:
         parsed = services.parse_sheet(f, st["line"])
         target = User.objects.filter(pk=st["target"], is_active=True).first() if st["target"] else None
         if target and not services.assignable_targets(request.user).filter(pk=target.pk).exists():
             raise services.LeadError("You cannot assign leads to that person.")
-        batch = services.import_sheet(request.user, parsed, line=st["line"], name=st["name"], file_name=st["file_name"], source="Excel upload",
-                                      team_lead=target if target and target.role == R.BDE_HEAD else None, owner=target if target and target.role != R.BDE_HEAD else None)
+        src, campaign = "EXCEL", None
+        if request.user.role in R.MARKETING_ROLES or (mk and st.get("source")):
+            src = st.get("source") if st.get("source") in Lead.MARKETING_SOURCES else "CAMPAIGN"
+            from marketing.models import Campaign
+            campaign = Campaign.objects.filter(pk=st.get("campaign")).first() if st.get("campaign") else None
+        batch = services.import_sheet(request.user, parsed, line=st["line"], name=st["name"], file_name=st["file_name"], source="Marketing sheet" if mk else "Excel upload",
+                                      team_lead=target if target and target.role == R.BDE_HEAD else None, owner=target if target and target.role != R.BDE_HEAD else None,
+                                      source_code=src, campaign=campaign)
     except services.LeadError as e:
         messages.error(request, str(e))
-        return redirect("leads:import")
+        return redirect(back)
     finally:
         f.close()
         services.drop_stash(st["path"])
     messages.success(request, f"Imported {batch.imported} lead(s); {batch.duplicates} duplicate(s) and {batch.invalid} invalid row(s) skipped.")
-    return redirect(f"/leads/list/?batch={batch.pk}")
+    if request.user.role in R.MARKETING_ROLES and batch.imported:  # tell the sales heads there are fresh leads waiting in the pool
+        from core.notifications import notify
+        for u in User.objects.filter(is_active=True, role__in=R.LEAD_MANAGERS):
+            notify(u, f"{batch.imported} new marketing lead(s)", f"{request.user} uploaded sheet '{batch.name}' ({dict(Lead.LINES).get(batch.line, batch.line)}). They are in the unassigned pool.", url=f"/leads/list/?batch={batch.pk}", kind="LEAD")
+    return redirect("marketing:leads" if mk else f"/leads/list/?batch={batch.pk}")
 
 
 @managers
@@ -309,3 +331,68 @@ def export_csv(request):
         w.writerow([l.get_line_display(), l.name, l.phone, l.email, l.city, l.title_line, l.status_label, l.owner or "", l.team_lead or "", l.next_follow_up or "", l.deal_value or "", f"{l.created_at:%Y-%m-%d}"])
     log_audit("LEADS_EXPORTED", request=request, comment=f"{qs.count()} rows")
     return resp
+
+
+# ------------------------------------------------------------------- daily reports (BDE team)
+sales_viewers = role_required(*R.SALES_REPORT_VIEWERS)
+
+
+def _sales_report_scope(user):
+    """(reports this person may read, the people the Person filter may offer)."""
+    from hr import scope
+
+    people = User.objects.filter(Q(role__in=R.SALES_REPORTERS) | Q(sales_reports__isnull=False), is_active=True).distinct().order_by("first_name", "username")
+    if user.role in (R.FOUNDER, R.MANAGER, R.HR):
+        pass
+    elif user.role == R.BDE_HEAD:
+        people = people.filter(pk__in=scope.subordinate_ids(user, include_self=True))
+    else:
+        people = people.filter(pk=user.pk)
+    return SalesDailyReport.objects.select_related("user").filter(user__in=people), people
+
+
+@sales_viewers
+def daily_reports(request):
+    from core import dailyreport as D
+
+    qs, people = _sales_report_scope(request.user)
+    form = D.filter_form(request, people)
+    qs = D.apply_filters(qs, form)
+    headers = ["Date", "By", "Role", "Summary", "Calls", "Conversations", "Meetings / demos", "Leads won", "Admissions", "Blockers"]
+    fmt = request.GET.get("export")
+    if fmt in ("xlsx", "csv"):
+        rows = [[f"{r.date:%d %b %Y}", str(r.user), r.user.get_role_display(), r.summary, r.calls_made, r.conversations, r.meetings_demos, r.leads_won, r.admissions_submitted, r.blockers] for r in qs]
+        return D.export(request, fmt, title="Sales daily reports", headers=headers, rows=rows, filename=f"sales_daily_reports_{today():%Y%m%d}")
+    row = lambda r: [cell(f"{r.date:%d %b %Y}"), cell(str(r.user)), cell(r.summary[:90]), cell(r.calls_made), cell(r.conversations), cell(r.meetings_demos), cell(r.leads_won), cell(r.admissions_submitted), cell(r.blockers[:50] or "-")]  # noqa: E731
+    acts = D.download_actions(request)
+    if request.user.role in R.SALES_REPORTERS:
+        acts.insert(0, action("Submit today's report", "/leads/daily/new/", "btn-primary", "journal-check"))
+    sub = "Every BDE team report." if request.user.role in (R.FOUNDER, R.MANAGER, R.HR) else ("Your team's reports." if request.user.role == R.BDE_HEAD else "Your daily reports.")
+    return render_table(request, title="Sales daily reports", subtitle=sub, qs=qs, row=row, filter_form=form, actions=acts,
+                        columns=["Date", "By", "Summary", "Calls", "Conversations", "Meetings / demos", "Leads won", "Admissions", "Blockers"], empty="No reports match.")
+
+
+@role_required(*R.SALES_REPORTERS)
+def daily_new(request):
+    from admissions.models import Admission
+
+    t = today()
+    acts = LeadActivity.objects.filter(user=request.user, created_at__date=t)
+    initial = {"date": t, "calls_made": acts.filter(kind=LeadActivity.CALL).count(), "conversations": acts.filter(kind__in=LeadActivity.CONVERSATIONS).count(),
+               "meetings_demos": acts.filter(kind__in=(LeadActivity.MEETING, LeadActivity.DEMO, LeadActivity.VISIT)).count(),
+               "leads_won": Lead.objects.filter(owner=request.user, won_at__date=t).count(),
+               "admissions_submitted": Admission.objects.filter(bde=request.user, submitted_at__date=t).count()}
+    form = SalesDailyReportForm(request.POST or None, user=request.user, initial=initial)
+    if request.method == "POST" and form.is_valid():
+        r = form.save(commit=False)
+        r.user = request.user
+        r.save()
+        from core import dailyreport as D
+
+        D.notify_submission(request.user, r, url="/leads/daily/", kind="LEAD",
+                            rows=[("Date", f"{r.date:%d %b %Y}"), ("Calls", r.calls_made), ("Conversations", r.conversations), ("Meetings / demos", r.meetings_demos), ("Leads won", r.leads_won),
+                                  ("Admissions", r.admissions_submitted), ("Blockers", r.blockers or "-")])
+        messages.success(request, "Daily report submitted.")
+        return redirect("leads:daily_reports")
+    return form_page(request, form, title="Daily report", submit="Submit report", breadcrumbs=[("Daily reports", "/leads/daily/")], cancel_url="/leads/daily/",
+                     help_text="The numbers are pre-filled from what you logged today; correct them if needed.")

@@ -11,3 +11,8 @@ def close_stale_sessions_task():
 @shared_task
 def lunch_alerts_task():
     return services.run_lunch_alerts()
+
+
+@shared_task
+def founder_auto_checkout_task():
+    return services.close_founder_sessions()

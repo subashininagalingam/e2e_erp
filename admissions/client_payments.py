@@ -75,7 +75,7 @@ def verify_payment(pk, user, note=""):
         p = ClientPayment.objects.select_for_update().select_related("client", "installment").get(pk=pk)
         if p.status != ClientPayment.REPORTED:
             raise WorkflowError("This payment has already been processed.")
-        if p.reported_by_id == user.pk:
+        if p.reported_by_id == user.pk and user.role != R.FOUNDER:
             raise WorkflowError("You cannot verify a payment that you reported yourself.")
         c = Client.objects.select_for_update().get(pk=p.client_id)
         if c.status != Client.APPROVED:

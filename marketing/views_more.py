@@ -284,14 +284,30 @@ def analytics_new(request):
 # ================================================================== daily reports
 @viewer
 def daily_reports(request):
+    from core import dailyreport as D
+
     user = request.user
     qs = DailyReport.objects.select_related("user")
+    people = User.objects.filter(is_active=True, role__in=R.MARKETING_ROLES + (R.TEAM_LEAD,)).order_by("first_name", "username")
     if user.role not in R.MARKETING_PLANNERS:
-        qs = qs.filter(Q(user=user) | Q(user__reports_to=user)) if user.role == R.TEAM_LEAD else qs.filter(user=user)
+        if user.role == R.TEAM_LEAD:
+            qs = qs.filter(Q(user=user) | Q(user__reports_to=user))
+            people = people.filter(Q(pk=user.pk) | Q(reports_to=user))
+        else:
+            qs = qs.filter(user=user)
+            people = people.filter(pk=user.pk)
+    form = D.filter_form(request, people)
+    qs = D.apply_filters(qs, form)
+    fmt = request.GET.get("export")
+    if fmt in ("xlsx", "csv"):
+        rows = [[f"{r.date:%d %b %Y}", str(r.user), r.user.get_role_display(), r.summary, r.posts_created, r.reels_created, r.tasks_completed, r.leads_generated, r.blockers] for r in qs]
+        return D.export(request, fmt, title="Marketing daily reports", headers=["Date", "By", "Role", "Summary", "Posts", "Reels", "Tasks done", "Leads", "Blockers"], rows=rows,
+                        filename=f"marketing_daily_reports_{today():%Y%m%d}")
     row = lambda r: [cell(f"{r.date:%d %b %Y}"), cell(str(r.user)), cell(r.summary[:90]), cell(r.posts_created), cell(r.reels_created), cell(r.tasks_completed), cell(r.leads_generated), cell(r.blockers[:50] or "-")]  # noqa: E731
-    sub = "Submitted by you and your team." if user.role in (R.TEAM_LEAD,) else "Your daily activity reports."
-    return render_table(request, title="Daily reports", subtitle=sub, qs=qs, row=row, columns=["Date", "By", "Summary", "Posts", "Reels", "Tasks done", "Leads", "Blockers"],
-                        actions=[action("Submit today's report", "/marketing/daily/new/", "btn-primary", "journal-check")], empty="No reports yet.")
+    sub = "Submitted by you and your team." if user.role in (R.TEAM_LEAD,) else ("Every marketing report." if user.role in R.MARKETING_PLANNERS else "Your daily activity reports.")
+    acts = [action("Submit today's report", "/marketing/daily/new/", "btn-primary", "journal-check")] + D.download_actions(request)
+    return render_table(request, title="Daily reports", subtitle=sub, qs=qs, row=row, filter_form=form, columns=["Date", "By", "Summary", "Posts", "Reels", "Tasks done", "Leads", "Blockers"],
+                        actions=acts, empty="No reports match.")
 
 
 @viewer
@@ -306,8 +322,11 @@ def daily_new(request):
         r = form.save(commit=False)
         r.user = request.user
         r.save()
-        boss = request.user.reports_to
-        notify(boss, f"Daily report from {request.user}", r.summary[:200], url="/marketing/daily/", kind="MARKETING")
+        from core import dailyreport as D
+
+        D.notify_submission(request.user, r, url="/marketing/daily/", kind="MARKETING",
+                            rows=[("Date", f"{r.date:%d %b %Y}"), ("Posts", r.posts_created), ("Reels", r.reels_created), ("Tasks done", r.tasks_completed), ("Leads generated", r.leads_generated),
+                                  ("Blockers", r.blockers or "-")])
         messages.success(request, "Daily report submitted.")
         return redirect("marketing:daily_reports")
     return form_page(request, form, title="Daily report", submit="Submit report", breadcrumbs=[("Daily reports", "/marketing/daily/")], cancel_url="/marketing/daily/",

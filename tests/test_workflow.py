@@ -45,12 +45,10 @@ class ApprovalWorkflowTests(ERPTestCase):
         with self.assertRaises(adm.WorkflowError):
             adm.submit_admission(a.pk, self.bde2)
 
-    def test_manager_cannot_give_final_approval_and_founder_cannot_skip_manager(self):
+    def test_manager_cannot_give_final_approval(self):
         a = self.new_admission()
         with self.assertRaises(adm.WorkflowError):
             adm.founder_decision(a.pk, self.manager, "APPROVE")
-        with self.assertRaises(adm.WorkflowError):  # still in manager review -> founder cannot approve yet
-            adm.founder_decision(a.pk, self.founder, "APPROVE", confirm_received=True)
         with self.assertRaises(adm.WorkflowError):  # BDE cannot approve own submission
             adm.manager_decision(a.pk, self.bde1, "APPROVE")
         a.refresh_from_db()

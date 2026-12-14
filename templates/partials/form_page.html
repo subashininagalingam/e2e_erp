@@ -3,7 +3,7 @@
 <div class="page-head"><div><h1>{{ title }}</h1>{% if help_text %}<p class="text-muted">{{ help_text }}</p>{% endif %}</div></div>
 <div class="card form-card" data-aos="fade-up">
   <div class="card-body-e2e">
-    <form method="post" {% if multipart %}enctype="multipart/form-data"{% endif %} novalidate>
+    <form method="post" {% if is_edit %}data-dirty-only{% endif %} {% if multipart %}enctype="multipart/form-data"{% endif %} novalidate>
       {% csrf_token %}
       {% if form.non_field_errors %}<div class="danger-banner mb-3">{% for e in form.non_field_errors %}<div><i class="bi bi-x-octagon"></i> {{ e }}</div>{% endfor %}</div>{% endif %}
       {% block form_top %}{% endblock %}

@@ -230,3 +230,22 @@ def send_overdue_notices(on=None):
         Task.objects.filter(pk=t.pk).update(overdue_level=level, last_overdue_notice=on)
         TaskUpdate.objects.create(task=t, user=None, kind="OVERDUE", status=t.status, progress=t.progress, note=f"Overdue reminder (level {level}) sent - {days_over} day(s) late")
     return n1, n2
+
+
+def can_delete_attachment(user, att):
+    """The uploader, the person who allocated the task, and the Founder / Manager may remove a file (HR is read-only)."""
+    return user.role != R.HR and (att.uploaded_by_id == user.pk or att.task.assigned_by_id == user.pk or user.role in (R.FOUNDER, R.MANAGER))
+
+
+@transaction.atomic
+def delete_attachment(att_id, user):
+    att = TaskAttachment.objects.select_related("task").get(pk=att_id)
+    if not can_view(user, att.task) or not can_delete_attachment(user, att):
+        raise TaskError("You cannot delete this file.")
+    name, task = att.original_name, att.task
+    storage, path = att.file.storage, att.file.name
+    att.delete()
+    TaskUpdate.objects.create(task=task, user=user, kind="REMOVED", status=task.status, progress=task.progress, note=f"Removed file: {name}")
+    log_audit("TASK_FILE_DELETED", actor=user, obj=task, previous={"file": name})
+    transaction.on_commit(lambda: storage.delete(path))
+    return name

@@ -26,13 +26,15 @@ class AdmissionCreateRolesTests(ERPTestCase):
             self.login(u)
             self.assertEqual(self.client.get(f"/admissions/{adm.pk}/edit/").status_code, 200)
             adm = self.new_admission(u)
-            self.assertEqual(adm.status, Admission.MANAGER_REVIEW)
+            self.assertEqual(adm.status, Admission.APPROVED if u == self.founder else Admission.MANAGER_REVIEW)  # Founder: no approval cycle
             self.assertEqual(adm.bde_id, u.id)
 
     def test_admission_edit_stays_private_to_the_creator(self):
         adm = self.new_admission(self.manager, submit=False)
-        self.login(self.founder)
+        self.login(self.bde1)
         self.assertEqual(self.client.get(f"/admissions/{adm.pk}/edit/").status_code, 404)
+        self.login(self.founder)  # the Founder (super admin) may edit any unsubmitted admission
+        self.assertEqual(self.client.get(f"/admissions/{adm.pk}/edit/").status_code, 200)
 
     def test_creator_can_cancel_own_draft(self):
         adm = self.new_admission(self.manager, submit=False)

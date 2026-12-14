@@ -13,4 +13,5 @@ urlpatterns = [
     path("<int:pk>/attach/", views.task_attach, name="attach"),
     path("<int:pk>/extend/", views.task_extend, name="extend"),
     path("files/<int:pk>/", views.attachment, name="file"),
+    path("files/<int:pk>/delete/", views.attachment_delete, name="file_delete"),
 ]

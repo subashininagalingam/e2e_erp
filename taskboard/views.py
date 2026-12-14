@@ -118,7 +118,7 @@ def task_detail(request, pk):
     progress_form = ProgressForm(initial={"status": Task.IN_PROGRESS if task.status in (Task.TODO, Task.BLOCKED, Task.REVISION) else task.status, "progress": task.progress}) if is_assignee and task.status in Task.WORKING else None
     can_modify = user.role != R.HR and (is_assignee or can_review)
     return render(request, "taskboard/detail.html", {"task": task, "updates": task.updates.select_related("user").prefetch_related("attachments"), "progress_form": progress_form, "review_form": ReviewForm(),
-                                                    "attachments": task.attachments.select_related("uploaded_by"), "attach_form": AttachForm() if can_modify else None,
+                                                    "attachments": [(a, services.can_delete_attachment(request.user, a)) for a in task.attachments.select_related("uploaded_by", "task")], "attach_form": AttachForm() if can_modify else None,
                                                     "extend_form": ExtendDueForm(initial={"due_date": task.due_date}) if can_review and task.is_open else None,
                                                     "can_review": can_review, "title": task.title, "breadcrumbs": [("My tasks" if is_assignee else "Team tasks", "/tasks/" if is_assignee else "/tasks/team/")]})
 
@@ -192,3 +192,16 @@ def attachment(request, pk):
     resp["X-Content-Type-Options"] = "nosniff"
     resp["Cache-Control"] = "private, no-store"
     return resp
+
+
+@staff_only
+@require_POST
+def attachment_delete(request, pk):
+    att = get_object_or_404(TaskAttachment.objects.select_related("task"), pk=pk)
+    task_pk = att.task_id
+    try:
+        name = services.delete_attachment(pk, request.user)
+        messages.success(request, f"Removed {name}.")
+    except services.TaskError as e:
+        messages.error(request, str(e))
+    return redirect("taskboard:detail", pk=task_pk)

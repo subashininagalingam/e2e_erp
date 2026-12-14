@@ -161,8 +161,6 @@ class RequestChainTests(HRBase):
         with self.assertRaises(workflow.WorkflowError):  # HR cannot jump the queue
             workflow.decide(step["HR"].pk, self.hr, "APPROVE")
         workflow.decide(step["REPORTING"].pk, self.lead, "APPROVE")
-        with self.assertRaises(workflow.WorkflowError):  # founder must wait for HR and Manager
-            workflow.decide(step["FOUNDER"].pk, self.founder, "APPROVE")
         workflow.decide(step["HR"].pk, self.hr, "APPROVE")
         req.refresh_from_db()
         self.assertEqual(req.status, Request.PENDING)  # manager still outstanding

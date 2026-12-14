@@ -63,14 +63,20 @@ def submit_admission(admission_id, user):
         invoice_services.ensure_draft_invoice(adm, user)
         record_approval("admission", adm, user, "BDE", "SUBMIT", old, adm.status, "", label=adm.student.student_id)
         log_audit("ADMISSION_SUBMITTED", actor=user, obj=adm, new={"fee": adm.final_fee, "initial": adm.initial_amount})
-        notify_many(user_emails(R.MANAGER), subject=f"Admission awaiting review - {adm.student.student_id}", heading="Admission awaiting manager review",
-                    lines=[f"{user} submitted a new admission."], rows=_rows(adm, "Manager review", "Manager to approve, reject or request correction"),
-                    action_url=site_url(f"/admissions/{adm.pk}/"), action_label="Review admission", email_type="ADMISSION_SUBMITTED",
-                    related_type="admission", related_id=adm.pk, related_label=adm.student.student_id)
-        notify_many([user.email] + _head_email(adm), subject=f"Admission submitted - {adm.student.student_id}", heading="Admission submitted",
-                    lines=["Your submission is now with the Manager."], rows=_rows(adm, "Manager review", "Wait for manager decision"),
-                    action_url=site_url(f"/admissions/{adm.pk}/"), action_label="View admission", email_type="ADMISSION_SUBMITTED",
-                    related_type="admission", related_id=adm.pk, related_label=adm.student.student_id)
+        if user.role == R.FOUNDER:  # the Founder is the final authority: no review / approval cycle for their own admissions
+            adm.status = Admission.FOUNDER_PENDING
+            adm.save(update_fields=["status"])
+        else:
+            notify_many(user_emails(R.MANAGER), subject=f"Admission awaiting review - {adm.student.student_id}", heading="Admission awaiting manager review",
+                        lines=[f"{user} submitted a new admission."], rows=_rows(adm, "Manager review", "Manager to approve, reject or request correction"),
+                        action_url=site_url(f"/admissions/{adm.pk}/"), action_label="Review admission", email_type="ADMISSION_SUBMITTED",
+                        related_type="admission", related_id=adm.pk, related_label=adm.student.student_id)
+            notify_many([user.email] + _head_email(adm), subject=f"Admission submitted - {adm.student.student_id}", heading="Admission submitted",
+                        lines=["Your submission is now with the Manager."], rows=_rows(adm, "Manager review", "Wait for manager decision"),
+                        action_url=site_url(f"/admissions/{adm.pk}/"), action_label="View admission", email_type="ADMISSION_SUBMITTED",
+                        related_type="admission", related_id=adm.pk, related_label=adm.student.student_id)
+    if user.role == R.FOUNDER:
+        adm = founder_decision(adm.pk, user, "APPROVE", "Created by the Founder - approved automatically", discount_ok=True, confirm_received=True)
     return adm
 
 
@@ -126,7 +132,7 @@ def founder_decision(admission_id, user, decision, comment="", discount_ok=False
     org = OrganizationSettings.load()
     with transaction.atomic():
         adm = Admission.objects.select_for_update().get(pk=admission_id)
-        if adm.status != Admission.FOUNDER_PENDING:
+        if adm.status not in (Admission.FOUNDER_PENDING, Admission.MANAGER_REVIEW):  # the Founder may also decide in place of the Manager
             raise WorkflowError("This admission is not waiting for Founder approval (it may already be finalised).")
         old = adm.status
         if decision == "APPROVE":

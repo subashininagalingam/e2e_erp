@@ -170,3 +170,25 @@ class LeadActivity(models.Model):
     @property
     def is_conversation(self):
         return self.kind in self.CONVERSATIONS
+
+
+class SalesDailyReport(models.Model):
+    """The BDE team's end-of-day report (the marketing team has its own in the marketing app)."""
+
+    user = models.ForeignKey(USER, on_delete=models.CASCADE, related_name="sales_reports")
+    date = models.DateField(default=today, db_index=True)
+    summary = models.TextField("What did you do today?")
+    calls_made = models.PositiveSmallIntegerField("Calls made", default=0)
+    conversations = models.PositiveSmallIntegerField("Conversations (call / WhatsApp / email / meeting)", default=0)
+    meetings_demos = models.PositiveSmallIntegerField("Meetings / demos / visits", default=0)
+    leads_won = models.PositiveSmallIntegerField("Leads won", default=0)
+    admissions_submitted = models.PositiveSmallIntegerField("Admissions submitted", default=0)
+    blockers = models.TextField("Issues / blockers", blank=True)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["-date", "user"]
+        constraints = [models.UniqueConstraint(fields=["user", "date"], name="uniq_sales_daily_report")]
+
+    def __str__(self):
+        return f"{self.user} {self.date}"

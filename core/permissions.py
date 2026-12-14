@@ -7,8 +7,8 @@ from django.db.models import Q
 from . import roles
 
 
-def role_required(*allowed):
-    """Server-side role gate. Anonymous -> login redirect; wrong role -> 403."""
+def role_required(*allowed, founder_bypass=True):
+    """Server-side role gate. Anonymous -> login redirect; wrong role -> 403. The Founder (super admin) passes every gate except student-only pages."""
 
     def decorator(view):
         @wraps(view)
@@ -16,7 +16,7 @@ def role_required(*allowed):
             user = request.user
             if not user.is_authenticated:
                 return redirect_to_login(request.get_full_path())
-            if not user.is_active or user.role not in allowed:
+            if not user.is_active or (user.role not in allowed and not (founder_bypass and user.role == roles.FOUNDER)):  # the Founder (super admin) may open every page
                 raise PermissionDenied
             return view(request, *args, **kwargs)
 

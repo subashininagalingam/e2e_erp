@@ -136,7 +136,7 @@ def admission_create(request):
 
 @role_required(*R.ADMISSION_CREATORS)
 def admission_edit(request, pk):
-    adm = get_object_or_404(Admission, pk=pk, bde=request.user)
+    adm = get_object_or_404(Admission, pk=pk) if request.user.role == R.FOUNDER else get_object_or_404(Admission, pk=pk, bde=request.user)  # Founder = super admin
     if not adm.is_editable:
         messages.error(request, "This admission is already submitted and can no longer be edited.")
         return redirect("admissions:detail", pk=pk)
@@ -168,7 +168,7 @@ def admission_detail(request, pk):
         "discount_over": adm.discount_exceeds_limit(org), "max_discount": org.max_discount_percent, "dup_refs": dup_refs, "same_student": same_student,
         "can_edit": user.role in R.ADMISSION_CREATORS and adm.bde_id == user.id and adm.is_editable,
         "can_manager": user.role == R.MANAGER and adm.status == Admission.MANAGER_REVIEW,
-        "can_founder": user.role == R.FOUNDER and adm.status == Admission.FOUNDER_PENDING,
+        "can_founder": user.role == R.FOUNDER and adm.status in (Admission.FOUNDER_PENDING, Admission.MANAGER_REVIEW),
         "can_cancel": adm.status in CANCELLABLE and (user.role == R.FOUNDER or (user.role in R.ADMISSION_CREATORS and adm.bde_id == user.id)),
         "can_refund": user.role in (R.FOUNDER, R.FINANCE, R.MANAGER) and adm.verified_received() > adm.refunded_total(),
         "can_report_payment": adm.status == Admission.APPROVED and adm.balance() > 0 and (user.role in (R.FOUNDER, R.FINANCE, R.MANAGER, R.BDE_HEAD) or (user.role == R.BDE and adm.bde_id == user.id)),

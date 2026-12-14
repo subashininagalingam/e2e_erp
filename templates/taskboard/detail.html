@@ -15,12 +15,15 @@
     {% if attachments %}
     <div class="card mb-3"><div class="card-head"><h2><i class="bi bi-paperclip"></i> Voice notes, images &amp; documents</h2></div><div class="card-body-e2e">
       <div class="row g-3">
-      {% for a in attachments %}
-        <div class="col-md-6"><div class="attach-item">
+      {% for a, can_del in attachments %}
+        <div class="col-md-6"><div class="attach-item w-100">
           {% if a.kind == 'VOICE' %}<div class="small fw-semibold mb-1"><i class="bi bi-mic-fill text-danger"></i> Voice note</div><audio controls preload="none" style="width:100%" src="{% url 'taskboard:file' a.pk %}"></audio>
           {% elif a.kind == 'IMAGE' %}<a href="{% url 'taskboard:file' a.pk %}" target="_blank" rel="noopener"><img class="attach-thumb" src="{% url 'taskboard:file' a.pk %}" alt="{{ a.original_name }}"></a>
           {% else %}<a class="d-flex align-items-center gap-2" href="{% url 'taskboard:file' a.pk %}"><i class="bi bi-file-earmark-text fs-3"></i><span>{{ a.original_name|truncatechars:34 }}</span></a>{% endif %}
-          <div class="small text-muted mt-1">{{ a.uploaded_by|default:"-" }} · {{ a.created_at|date:"d M h:i A" }} · {{ a.size|filesizeformat }}</div>
+          <div class="d-flex align-items-center justify-content-between gap-2 mt-2">
+            <div class="small text-muted">{{ a.uploaded_by|default:"-" }} · {{ a.created_at|date:"d M h:i A" }} · {{ a.size|filesizeformat }}</div>
+            {% if can_del %}<form method="post" action="{% url 'taskboard:file_delete' a.pk %}" class="flex-shrink-0" data-confirm="Delete this file? This cannot be undone.">{% csrf_token %}<button class="btn btn-sm btn-outline-danger" type="submit"><i class="bi bi-trash"></i> Delete</button></form>{% endif %}
+          </div>
         </div></div>
       {% endfor %}
       </div></div></div>

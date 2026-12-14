@@ -12,13 +12,16 @@
   <link href="{% static 'vendor/bootstrap/bootstrap.min.css' %}" rel="stylesheet">
   <link href="{% static 'vendor/bootstrap-icons/bootstrap-icons.min.css' %}" rel="stylesheet">
   <link href="{% static 'vendor/aos/aos.css' %}" rel="stylesheet">
-  <link href="{% static 'css/app.css' %}" rel="stylesheet">
+  <link href="{% static 'css/app.css' %}?v={{ asset_v }}" rel="stylesheet">
   <style>
 /* IT Training / IT Services selector */
 .biz-switch { display: inline-flex; background: #eef0f4; border: 1px solid #dfe3ea; border-radius: 999px; padding: 3px; gap: 2px; margin-left: .25rem; }
 .biz-switch button { border: 0; background: transparent; color: #4a5160; font-weight: 600; font-size: .82rem; padding: .3rem .8rem; border-radius: 999px; display: inline-flex; align-items: center; gap: .35rem; white-space: nowrap; cursor: pointer; }
 .biz-switch button.on { background: #14171d; color: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); }
 .biz-switch button:not(.on):hover { background: #fff; }
+.biz-switch-m { display: flex; margin: 8px 12px 0; }
+.biz-switch-m button { flex: 1; justify-content: center; padding: .45rem .5rem; font-size: .85rem; }
+.biz-switch-m button span { display: inline !important; }
 @media (max-width: 575.98px) { .biz-switch button { padding: .3rem .55rem; font-size: .75rem; } .biz-switch button span { display: none; } .biz-switch button.on span { display: inline; } }
   </style>
   {% block head %}{% endblock %}
@@ -58,12 +61,12 @@
       {% if title and title != "Dashboard" %} / <span class="text-dark">{{ title }}</span>{% endif %}
     </div>
     {% if show_business_switch %}
-    <form method="post" action="{% url 'core:switch_business' %}" class="biz-switch" aria-label="Switch business">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+    <form method="post" action="{% url 'core:switch_business' %}" class="biz-switch d-none d-lg-inline-flex" aria-label="Switch business">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
       {% for key, label in business_choices %}<button type="submit" name="business" value="{{ key }}" class="{% if business == key %}on{% endif %}" {% if business == key %}aria-current="true"{% endif %}><i class="bi bi-{% if key == 'TRAINING' %}mortarboard{% else %}briefcase{% endif %}"></i><span>{{ label }}</span></button>{% endfor %}
     </form>
     {% endif %}
     {% if att %}
-    <div class="att-widget st-{{ att.state }}" title="Today's attendance">
+    <div class="att-widget st-{{ att.state }}" title="Today's attendance"{% if att.geo_watch %} data-geo-watch="{% url 'hr:geo_ping' %}"{% endif %}>
       {% if att.on_lunch %}
       <i class="bi bi-cup-hot"></i><span class="att-clock lunch" data-lunch-clock data-since="{{ att.lunch_since_iso }}" data-limit="{{ att.lunch_limit_seconds }}">--:--</span>
       {% else %}
@@ -76,8 +79,7 @@
       <button class="btn btn-sm btn-light border position-relative bell-btn" data-bs-toggle="dropdown" aria-label="Notifications"><i class="bi bi-bell"></i>{% if unread_count %}<span class="bell-dot">{% if unread_count > 9 %}9+{% else %}{{ unread_count }}{% endif %}</span>{% endif %}</button>
       <div class="dropdown-menu dropdown-menu-end p-0 notif-menu">
         <div class="d-flex justify-content-between align-items-center px-3 py-2 border-bottom"><b>Notifications</b><span class="d-flex align-items-center gap-2"><button type="button" class="btn btn-sm btn-link p-0 notif-sound-toggle" title="Notification sound on/off" aria-label="Notification sound"><i class="bi bi-volume-up"></i></button><a class="small" href="{% url 'core:notifications' %}">See all</a></span></div>
-        <div class="px-3 py-1 border-bottom small"><button type="button" class="btn btn-link btn-sm p-0 notif-test" onclick="event.stopPropagation(); window.e2eTestChime && window.e2eTestChime();"><i class="bi bi-music-note-beamed"></i> Test sound</button>
-          <button type="button" class="btn btn-link btn-sm p-0 ms-3 d-none notif-push-btn" onclick="event.stopPropagation();"><i class="bi bi-phone-vibrate"></i> <span>Enable alerts on this device</span></button></div>
+        <div class="px-3 py-1 border-bottom small"><button type="button" class="btn btn-link btn-sm p-0 d-none notif-push-btn" onclick="event.stopPropagation();"><i class="bi bi-phone-vibrate"></i> <span>Enable alerts on this device</span></button></div>
         {% for n in recent_notifications %}<a class="dropdown-item notif-item" href="{% url 'core:notification_open' n.pk %}"><div class="fw-semibold small">{{ n.title }}</div><div class="small text-muted text-wrap">{{ n.message|truncatechars:90 }}</div><div class="text-muted" style="font-size:.68rem">{{ n.created_at|timesince }} ago</div></a>
         {% empty %}<div class="px-3 py-3 small text-muted">You are all caught up.</div>{% endfor %}
       </div>
@@ -98,6 +100,11 @@
       </ul>
     </div>
   </header>
+    {% if show_business_switch %}
+    <form method="post" action="{% url 'core:switch_business' %}" class="biz-switch biz-switch-m d-lg-none" aria-label="Switch business (mobile)">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+      {% for key, label in business_choices %}<button type="submit" name="business" value="{{ key }}" class="{% if business == key %}on{% endif %}" {% if business == key %}aria-current="true"{% endif %}><i class="bi bi-{% if key == 'TRAINING' %}mortarboard{% else %}briefcase{% endif %}"></i><span>{{ label }}</span></button>{% endfor %}
+    </form>
+    {% endif %}
   <main class="content">
     {% if birthdays_today %}<div class="alert alert-success d-flex align-items-center gap-2 py-2" role="status"><i class="bi bi-cake2 fs-5"></i><div><b>Wish Happy Birthday Today!</b> {{ birthdays_today|join:", " }}</div></div>{% endif %}
     {% if att.on_lunch %}<div id="lunch-alert" class="alert alert-warning d-none" role="alert" data-url="{% url 'hr:lunch_status' %}"></div>{% endif %}
@@ -124,7 +131,7 @@
 <script src="{% static 'vendor/bootstrap/bootstrap.bundle.min.js' %}"></script>
 <script src="{% static 'vendor/aos/aos.js' %}"></script>
 <script src="{% static 'vendor/chartjs/chart.umd.min.js' %}"></script>
-<script src="{% static 'js/app.js' %}"></script>
+<script src="{% static 'js/app.js' %}?v={{ asset_v }}"></script>
 {% block scripts %}{% endblock %}
 </body>
 </html>

@@ -12,7 +12,7 @@ from core.models import ApprovalRecord
 from core.utils import today
 from leads.models import Lead
 
-from .base import ERPTestCase, png_bytes
+from .base import ERPTestCase, PASSWORD, png_bytes
 
 
 def data(n=1, **kw):
@@ -181,10 +181,10 @@ class ClientPayments(Helpers, ERPTestCase):
         self.assertEqual(c.bills.filter(doc_type="RECEIPT", is_advance=True).count(), 1)
 
     def test_verification_rules(self):
-        c = self.approved(self.founder)  # founder reported it, so founder may not verify it
+        c = self.approved(self.manager)  # the reporter may not verify their own payment
         p = c.payments.get(is_advance=True)
         with self.assertRaises(WorkflowError):
-            cp.verify_payment(p.pk, self.founder)
+            cp.verify_payment(p.pk, self.manager)
         with self.assertRaises(WorkflowError):
             cp.verify_payment(p.pk, self.bde1)
         with self.assertRaises(WorkflowError):
@@ -350,7 +350,7 @@ class BusinessSwitch(Helpers, ERPTestCase):
         self.assertEqual(r.context["business"], "SERVICES")
         self.assertIn("IT Services", nav)
         self.assertNotIn("IT Training", nav)
-        self.assertEqual(nav["IT Services"], ["Clients", "New Client", "Founder Approval Center"])
+        self.assertEqual(nav["IT Services"], ["Clients", "New Client", "Manager Queue", "Founder Approval Center"])  # the Founder (super admin) sees both queues
         self.assertEqual(nav["Services Fees & EMI"], ["Payment Verification", "Financial Ledger", "Invoices & Receipts", "EMI Plans", "Upcoming EMI", "Overdue EMI", "Reminder History"])
         self.assertContains(r, "Active clients")  # services dashboard on the same dashboard link
         self.switch("TRAINING")
@@ -474,3 +474,205 @@ class SidebarHighlight(ERPTestCase):
         self.assertEqual(f("/admissions/12/", "TRAINING"), ["Admissions"])
         self.assertEqual(f("/admissions/new/", "TRAINING"), ["New Admission"])
         self.assertEqual(f("/", "TRAINING"), ["Dashboard"])
+
+
+class MarketingSheetUpload(ERPTestCase):
+    def _sheet(self, phone="9000011111"):
+        import io
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        return SimpleUploadedFile("l.csv", f"Name,Phone,Company\nAsha,{phone},Acme\n".encode(), content_type="text/csv")
+
+    def test_marketing_uploads_services_sheet(self):
+        from accounts.models import User
+        from core import roles as R
+        from leads.models import Lead
+        mk = User.objects.create_user(username="mkl", password=PASSWORD, role=R.MARKETING_LEAD, first_name="Mk")
+        self.login(mk)
+        r = self.client.get("/marketing/leads/import/")
+        self.assertEqual(r.status_code, 200)
+        r = self.client.post("/marketing/leads/import/", {"line": "SERVICES", "source": "INSTAGRAM", "batch_name": "Dec ads", "file": self._sheet()})
+        self.assertEqual(r.status_code, 200)
+        r = self.client.post("/marketing/leads/import/confirm/")
+        self.assertEqual(r.status_code, 302)
+        l = Lead.objects.get(phone="9000011111")
+        self.assertEqual((l.line, l.source, l.created_by), ("SERVICES", "INSTAGRAM", mk))
+        self.assertIsNone(l.owner)
+        self.assertEqual(self.client.get("/marketing/leads/").status_code, 200)
+        self.assertContains(self.client.get("/marketing/leads/"), "Asha")
+
+    def test_bde_cannot_upload(self):
+        self.login(self.bde1)
+        self.assertEqual(self.client.get("/marketing/leads/import/").status_code, 403)
+
+
+class FounderSuperAdmin(ERPTestCase):
+    def test_founder_admission_is_auto_approved(self):
+        from admissions.models import Admission
+        from finance.models import Payment
+        adm = self.new_admission(bde=self.founder, initial="5000", method="CASH")
+        adm.refresh_from_db()
+        self.assertEqual(adm.status, Admission.APPROVED)
+        self.assertEqual(adm.founder_approver, self.founder)
+        self.assertEqual(adm.payments.filter(status=Payment.VERIFIED).count(), 1)
+
+    def test_founder_hr_request_self_approved(self):
+        from hr.models import Request
+        from hr import workflow
+        import datetime
+        req = Request.objects.create(user=self.founder, kind=Request.LEAVE, leave_type="CASUAL", from_date=datetime.date.today(), to_date=datetime.date.today(), reason="x")
+        workflow.submit(req, self.founder)
+        req.refresh_from_db()
+        self.assertEqual(req.status, Request.APPROVED)
+        self.assertFalse(req.steps.exists())
+
+    def test_founder_can_open_every_sidebar_page(self):
+        from django.urls import reverse
+        from core.context import NAV
+        self.login(self.founder)
+        bad = []
+        for _s, _l, name, *_ in [n for n in NAV if n[0] != "My Learning"]:
+            r = self.client.get(reverse(name))
+            if r.status_code >= 400:
+                bad.append((name, r.status_code))
+        self.assertEqual(bad, [], bad)
+
+
+class DailyReportsBothTeams(ERPTestCase):
+    def test_bde_submits_and_scopes(self):
+        from leads.models import SalesDailyReport
+        self.login(self.bde1)
+        self.assertEqual(self.client.get("/leads/daily/new/").status_code, 200)
+        r = self.client.post("/leads/daily/new/", {"date": str(__import__("datetime").date.today()), "summary": "Called 20 leads", "calls_made": 20, "conversations": 8,
+                                                   "meetings_demos": 1, "leads_won": 0, "admissions_submitted": 0, "blockers": ""})
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(SalesDailyReport.objects.count(), 1)
+        self.login(self.bde2)
+        self.assertNotContains(self.client.get("/leads/daily/"), "Called 20 leads")
+        self.login(self.manager)
+        self.assertContains(self.client.get("/leads/daily/"), "Called 20 leads")
+        self.assertContains(self.client.get("/leads/daily/?person=" + str(self.bde1.pk)), "Called 20 leads")
+        self.assertContains(self.client.get("/leads/daily/?person=" + str(self.bde2.pk)), "No reports match")  # (the bell menu also mentions the report, so check the empty table)
+
+    def test_downloads_for_both_roles(self):
+        from marketing.models import DailyReport
+        from accounts.models import User
+        from core import roles as R
+        import datetime
+        mk = User.objects.create_user(username="mkd", password=PASSWORD, role=R.MARKETING_LEAD, first_name="Mk")
+        DailyReport.objects.create(user=mk, summary="Made reels", date=datetime.date.today())
+        self.login(self.founder)
+        for url in ("/marketing/daily/", "/leads/daily/"):
+            self.assertEqual(self.client.get(url).status_code, 200)
+            for fmt, ct in (("csv", "text/csv"), ("xlsx", "spreadsheetml")):
+                r = self.client.get(f"{url}?export={fmt}")
+                self.assertEqual(r.status_code, 200, (url, fmt))
+                self.assertIn(ct, r["Content-Type"])
+        self.assertIn("Made reels", self.client.get("/marketing/daily/?export=csv").content.decode())
+        self.assertEqual(self.client.get("/marketing/daily/?date_from=2020-01-01&person=" + str(mk.pk)).status_code, 200)
+        self.login(self.finance)
+        self.assertEqual(self.client.get("/leads/daily/").status_code, 403)
+
+
+class DailyReportMail(ERPTestCase):
+    def test_submit_sends_mail_to_boss_for_both_teams(self):
+        import datetime
+        from django.core import mail
+        from core.models import EmailLog
+        from accounts.models import User
+        from core import roles as R
+        self.bde1.reports_to = self.head
+        self.bde1.save()
+        self.login(self.bde1)
+        before = EmailLog.objects.count()
+        self.client.post("/leads/daily/new/", {"date": str(datetime.date.today()), "summary": "Sales day", "calls_made": 3, "conversations": 1, "meetings_demos": 0, "leads_won": 0, "admissions_submitted": 0})
+        self.assertEqual(EmailLog.objects.filter(email_type="DAILY_REPORT", recipient=self.head.email).count(), 1)
+        mk = User.objects.create_user(username="mkx", password=PASSWORD, role=R.MARKETING_LEAD, first_name="M", email="mk@x.com")
+        self.login(mk)
+        self.client.post("/marketing/daily/new/", {"date": str(datetime.date.today()), "summary": "Mkt day", "posts_created": 1, "reels_created": 0, "tasks_completed": 0, "leads_generated": 0})
+        self.assertTrue(EmailLog.objects.filter(email_type="DAILY_REPORT", recipient=self.founder.email).exists() or EmailLog.objects.filter(email_type="DAILY_REPORT").count() >= 2)
+
+    def test_manager_can_open_submit_form(self):
+        self.login(self.manager)
+        r = self.client.get("/leads/daily/new/")
+        self.assertContains(r, "Submit report")
+        self.assertContains(self.client.get("/leads/daily/"), "Submit today")
+
+
+class FounderAutoCheckoutAndTaskFileDelete(ERPTestCase):
+    def test_founder_closed_at_9pm_only(self):
+        import datetime
+        from django.utils import timezone
+        from hr import services as hs
+        from hr.models import Attendance, AttendanceSession
+        d = timezone.localdate()
+        tz = timezone.get_current_timezone()
+        aware = lambda h, m=0: timezone.make_aware(datetime.datetime.combine(d, datetime.time(h, m)), tz)  # noqa: E731
+        att = Attendance.objects.create(user=self.founder, date=d)
+        s = AttendanceSession.objects.create(attendance=att, check_in=aware(10))
+        att2 = Attendance.objects.create(user=self.manager, date=d)
+        s2 = AttendanceSession.objects.create(attendance=att2, check_in=aware(10))
+        self.assertEqual(hs.close_founder_sessions(aware(20, 59)), 0)
+        self.assertEqual(hs.close_founder_sessions(aware(21, 1)), 1)
+        s.refresh_from_db(); s2.refresh_from_db()
+        self.assertEqual(timezone.localtime(s.check_out).hour, 21)
+        self.assertTrue(s.auto_closed)
+        self.assertIsNone(s2.check_out)  # only the Founder
+
+    def test_task_file_delete_permissions(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from taskboard import services as ts
+        from taskboard.models import Task, TaskAttachment
+        t = Task.objects.create(title="T", assigned_by=self.manager, assigned_to=self.bde1)
+        ts.add_attachments(t.pk, self.bde1, [SimpleUploadedFile("a.png", png_bytes(), content_type="image/png")], None)
+        a = t.attachments.get()
+        self.login(self.bde2)
+        self.assertEqual(self.client.post(f"/tasks/files/{a.pk}/delete/").status_code in (302, 403, 404), True)
+        self.assertEqual(TaskAttachment.objects.count(), 1)
+        self.login(self.bde1)
+        self.assertContains(self.client.get(f"/tasks/{t.pk}/"), "Delete")
+        self.assertEqual(self.client.post(f"/tasks/files/{a.pk}/delete/").status_code, 302)
+        self.assertEqual(TaskAttachment.objects.count(), 0)
+        self.assertTrue(t.updates.filter(kind="REMOVED").exists())
+
+
+class WfoGeofenceAutoCheckout(ERPTestCase):
+    def setUp(self):
+        super().setUp()
+        from decimal import Decimal
+        from hr.models import HRSettings
+        c = HRSettings.load()
+        c.office_lat, c.office_lng, c.geofence_meters, c.enforce_geofence = Decimal("10.366700"), Decimal("77.980300"), 100, True
+        c.save()
+
+    def test_leaving_the_radius_checks_out_after_two_readings(self):
+        from hr import services as hs
+        from hr.models import AttendanceSession
+        inside = {"lat": 10.3667, "lng": 77.9803, "accuracy": 20}
+        far = {"lat": 10.3700, "lng": 77.9803, "accuracy": 20}  # ~365 m away
+        hs.check_in(self.bde1, geo=inside)
+        self.assertTrue(hs.today_state(self.bde1)["geo_watch"])
+        self.assertEqual(hs.geo_ping(self.bde1, inside, 1), "IN")
+        self.assertEqual(hs.geo_ping(self.bde1, far, 1), "OUTSIDE")  # one reading never ends the day
+        self.assertEqual(hs.geo_ping(self.bde1, {**far, "accuracy": 900}, 2), "IGNORED")  # too rough to trust
+        self.assertTrue(hs.open_session(self.bde1))
+        self.assertEqual(hs.geo_ping(self.bde1, far, 2), "OUT")
+        self.assertIsNone(hs.open_session(self.bde1))
+        s = AttendanceSession.objects.filter(attendance__user=self.bde1).latest("check_in")
+        self.assertTrue(s.auto_closed)
+        self.assertFalse(s.out_in_office)
+
+    def test_not_applied_on_lunch_or_on_duty(self):
+        from hr import services as hs
+        inside = {"lat": 10.3667, "lng": 77.9803, "accuracy": 20}
+        far = {"lat": 10.3700, "lng": 77.9803, "accuracy": 20}
+        hs.check_in(self.bde2, geo=inside)
+        hs.start_lunch(self.bde2)
+        self.assertEqual(hs.geo_ping(self.bde2, far, 3), "IGNORED")
+        hs.check_in(self.bde3, on_duty=True, duty_note="client visit")
+        self.assertEqual(hs.geo_ping(self.bde3, far, 3), "IGNORED")
+
+    def test_assets_are_versioned_and_test_sound_gone(self):
+        self.login(self.bde1)
+        r = self.client.get("/")
+        self.assertRegex(r.content.decode(), r"js/app\.js\?v=\d+")
+        self.assertNotContains(r, "Test sound")

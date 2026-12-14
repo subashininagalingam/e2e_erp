@@ -1,5 +1,6 @@
 from django.urls import path
 
+from leads import views as lead_views
 from . import views, views_more as more
 
 app_name = "marketing"
@@ -38,6 +39,8 @@ urlpatterns = [
     path("tasks/", more.tasks_list, name="tasks"),
     path("tasks/new/", more.task_new, name="task_new"),
     path("leads/", more.leads_tracking, name="leads"),
+    path("leads/import/", lead_views.import_start, {"mk": True}, name="leads_import"),
+    path("leads/import/confirm/", lead_views.import_confirm, {"mk": True}, name="leads_import_confirm"),
     path("reports/", more.reports, name="reports"),
     path("analytics/", more.analytics_list, name="analytics"),
     path("analytics/new/", more.analytics_new, name="analytics_new"),

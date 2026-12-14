@@ -61,6 +61,7 @@ NAV = [
     ("Leads", "Lead Dashboard", "leads:dashboard", "funnel", R.LEAD_ROLES),
     ("Leads", "All Leads", "leads:list", "list-ul", R.LEAD_ROLES),
     ("Leads", "Follow-ups", "leads:followups", "telephone-outbound", R.LEAD_ROLES),
+    ("Leads", "Sales Daily Reports", "leads:daily_reports", "journal-check", R.SALES_REPORT_VIEWERS),
     ("Leads", "Upload Sheet", "leads:import", "upload", R.LEAD_MANAGERS),
     ("Learning", "Trainer Hub", "learning:trainer_hub", "mortarboard", R.TRAINER_ROLES + (R.FOUNDER, R.MANAGER)),
     ("Calls", "Call Recordings", "recordings:list", "mic", R.RECORDING_UPLOADERS + R.RECORDING_MONITORS),
@@ -73,6 +74,7 @@ NAV = [
     ("Marketing", "Campaigns", "marketing:campaign_list", "bullseye", R.MARKETING_VIEWERS),
     ("Marketing", "Marketing Tasks", "marketing:tasks", "list-task", R.MARKETING_VIEWERS),
     ("Marketing", "Lead Generation", "marketing:leads", "funnel", R.MARKETING_VIEWERS),
+    ("Marketing", "Upload Leads Sheet", "marketing:leads_import", "upload", R.MARKETING_ROLES),
     ("Marketing", "Daily Reports", "marketing:daily_reports", "journal-check", R.MARKETING_VIEWERS),
     ("Marketing", "Intern Performance", "marketing:interns", "mortarboard", R.MARKETING_EVALUATORS + (R.MKT_INTERN,)),
     ("Marketing", "Asset Library", "marketing:library", "folder2-open", R.MARKETING_VIEWERS),
@@ -106,6 +108,34 @@ MOBILE_TAB_CANDIDATES = (  # (url name, label, bootstrap icon)
 NO_PREFIX_MATCH = {"core:home", "hr:dashboard", "taskboard:mine", "leads:dashboard", "marketing:dashboard"}  # their URL is a prefix of sibling pages
 
 
+_ASSET_V = {"v": None, "t": 0}
+
+
+def _asset_version():
+    """Changes whenever app.js / app.css change, so browsers never keep serving an old copy after an update."""
+    import time
+
+    from django.conf import settings
+    from django.contrib.staticfiles import finders
+
+    if _ASSET_V["v"] and time.time() - _ASSET_V["t"] < 30:
+        return _ASSET_V["v"]
+    m = 0
+    for rel in ("js/app.js", "css/app.css"):
+        paths = [finders.find(rel)]
+        if getattr(settings, "STATIC_ROOT", None):
+            paths.append(str(settings.STATIC_ROOT) + "/" + rel)
+        for pth in paths:
+            try:
+                import os
+
+                m = max(m, int(os.path.getmtime(pth)))
+            except (OSError, TypeError):
+                pass
+    _ASSET_V.update(v=str(m or 1), t=time.time())
+    return _ASSET_V["v"]
+
+
 def birthdays_today():
     """Names only (nothing else about the person is shown). A 29 Feb birthday is wished on 28 Feb in non-leap years. Cached for 30 minutes."""
     from django.core.cache import cache
@@ -129,15 +159,17 @@ def birthdays_today():
 def erp_context(request):
     user = getattr(request, "user", None)
     if user is None or not user.is_authenticated:
-        return {"org": OrganizationSettings.load()}
+        return {"org": OrganizationSettings.load(), "asset_v": _asset_version()}
     sections, by_name, all_items = {}, {}, []
     from . import business as B
 
     biz = B.current(request)
     hidden = B.SERVICES_ONLY if biz == B.TRAINING else B.TRAINING_ONLY
     for section, label, name, icon, allowed in NAV:
-        if user.role in allowed and name not in hidden:
+        if (user.role in allowed or (user.role == R.FOUNDER and section != "My Learning")) and name not in hidden:  # the Founder (super admin) sees every page
             url = reverse(name)
+            if any(i["url"] == url or i["label"] == label for i in all_items):  # two entries may share a page (the Founder sees both)
+                continue
             item = {"label": label, "url": url, "icon": icon, "active": False, "_prefix": name not in NO_PREFIX_MATCH}
             sections.setdefault(section, []).append(item)
             by_name[name] = item
@@ -160,7 +192,7 @@ def erp_context(request):
 
     unread_qs = Notification.objects.filter(user=user, read_at__isnull=True)
     labels = dict(R.CHOICES)
-    ctx = {"org": OrganizationSettings.load(), "show_business_switch": user.role in B.SWITCH_ROLES and B.switch_applies(request.path), "business": biz, "business_choices": B.CHOICES, "nav_sections": sections, "mobile_tabs": tabs, "unread_count": unread_qs.count(), "recent_notifications": list(unread_qs[:6]),
+    ctx = {"org": OrganizationSettings.load(), "asset_v": _asset_version(), "show_business_switch": user.role in B.SWITCH_ROLES and B.switch_applies(request.path), "business": biz, "business_choices": B.CHOICES, "nav_sections": sections, "mobile_tabs": tabs, "unread_count": unread_qs.count(), "recent_notifications": list(unread_qs[:6]),
            "role_options": [(r, labels[r]) for r in sorted(user.role_set, key=lambda x: (x != user.primary_role, x)) if r in labels]}
     if user.role in R.STAFF:
         ctx["birthdays_today"] = birthdays_today()

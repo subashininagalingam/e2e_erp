@@ -18,7 +18,7 @@ from .forms import AddStudentForm, BatchForm, ClassLogForm, TopicForm
 from .models import Batch, BatchStudent, ClassLog, StudentAttendance, SyllabusTopic, TopicProgress
 
 staff_learning = role_required(*R.LEARNING_STAFF)
-student_only = role_required(R.STUDENT)
+student_only = role_required(R.STUDENT, founder_bypass=False)  # the student portal needs a real student profile
 BATCH_EDITORS = R.LEARNING_EDITORS
 
 

@@ -5,12 +5,12 @@
   <title>{% block title %}Sign in{% endblock %} · {{ org.org_name|default:"Errors2Experts ERP" }}</title>
   <link href="{% static 'vendor/bootstrap/bootstrap.min.css' %}" rel="stylesheet">
   <link href="{% static 'vendor/bootstrap-icons/bootstrap-icons.min.css' %}" rel="stylesheet">
-  <link href="{% static 'css/app.css' %}" rel="stylesheet">
+  <link href="{% static 'css/app.css' %}?v={{ asset_v }}" rel="stylesheet">
 </head>
 <body style="background:#fff">
 <div class="auth-wrap">
   <section class="auth-hero">
-    <div><b style="font-size:1.2rem"><span style="color:#D02828">Errors</span><span style="color:#F0C030">2</span><span style="color:#289830">Experts</span></b><div style="color:#8c95a6;font-size:.8rem">IT Training &amp; IT Services</div></div>
+    <div><b style="font-size:1.2rem"><span style="color:#D02828">Errors</span><span class="brand-two" style="color:#F0C030">2</span><span style="color:#289830">Experts</span></b><div style="color:#8c95a6;font-size:.8rem">IT Training &amp; IT Services</div></div>
     <div>
       <h1>One place for <span>people, leads, learning &amp; finance.</span></h1>
       <ul>
@@ -24,9 +24,9 @@
     <small style="color:#6b7384">Internal system for authorised staff only. Activity is logged.</small>
   </section>
   <section class="auth-panel"><div class="auth-card">
-    <div class="auth-mobile-brand"><b><span style="color:#D02828">Errors</span><span style="color:#F0C030">2</span><span style="color:#289830">Experts</span></b><small>IT Training &amp; IT Services · ERP</small></div>{% block body %}{% endblock %}</div></section>
+    <div class="auth-mobile-brand"><b><span style="color:#D02828">Errors</span><span class="brand-two" style="color:#F0C030">2</span><span style="color:#289830">Experts</span></b><small>IT Training &amp; IT Services · ERP</small></div>{% block body %}{% endblock %}</div></section>
 </div>
 <script src="{% static 'vendor/bootstrap/bootstrap.bundle.min.js' %}"></script>
-<script src="{% static 'js/app.js' %}"></script>
+<script src="{% static 'js/app.js' %}?v={{ asset_v }}"></script>
 </body>
 </html>

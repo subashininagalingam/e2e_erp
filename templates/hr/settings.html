@@ -17,8 +17,9 @@ document.getElementById("useHere").addEventListener("click", function () {
   navigator.geolocation.getCurrentPosition(function (p) {
     document.getElementById("id_office_lat").value = p.coords.latitude.toFixed(6);
     document.getElementById("id_office_lng").value = p.coords.longitude.toFixed(6);
+    ["id_office_lat", "id_office_lng"].forEach(function (id) { document.getElementById(id).dispatchEvent(new Event("input", { bubbles: true })); });  // wakes the Save button
     msg.textContent = "Filled in (accuracy about " + Math.round(p.coords.accuracy) + " m). Press Save.";
-  }, function () { msg.textContent = "Location permission denied or unavailable (HTTPS is required)."; }, { enableHighAccuracy: true, timeout: 20000 });
+  }, function () { msg.textContent = "Location is blocked or unavailable. Click the location icon in the address bar and choose Allow (and switch on Windows Location), then press the button again."; }, { enableHighAccuracy: true, timeout: 20000 });
 });
 </script>
 {% endblock %}

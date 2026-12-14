@@ -24,7 +24,7 @@ TECH_ADMIN = "TECH_ADMIN"
 STUDENT = "STUDENT"
 
 CHOICES = [
-    (FOUNDER, "Founder / Super Administrator"),
+    (FOUNDER, "Founder & CEO"),
     (MANAGER, "Manager"),
     (HR, "HR"),
     (TECH_LEAD, "Technical Lead"),
@@ -68,6 +68,8 @@ LEARNING_EDITORS = (FOUNDER, MANAGER, HR, TRAINER_LEAD)  # create/edit batches, 
 TRAINER_ROLES = (TRAINER_LEAD, TRAINER)
 # The sales / lead-management line. Leads can be assigned to any BDE-team member (BDE, interns, employees).
 LEAD_MANAGERS = (FOUNDER, MANAGER)  # upload sheets, assign to a BDE Lead or directly to anyone
+SALES_REPORTERS = (FOUNDER, MANAGER, BDE_HEAD, BDE)  # the sales side files a daily report
+SALES_REPORT_VIEWERS = (FOUNDER, MANAGER, HR, BDE_HEAD, BDE)  # Founder / Manager / HR see everyone, a BDE Lead sees the team, a BDE sees their own
 LEAD_ROLES = (FOUNDER, MANAGER, BDE_HEAD, BDE, INTERN, EMPLOYEE, MARKETING_LEAD, DME, MKT_INTERN)  # marketing roles may log campaign leads (they only see their own)
 # Roles a Manager may create (a Manager can never create Founder/Manager accounts).
 MANAGER_CAN_CREATE = tuple(code for code, _ in CHOICES if code not in (FOUNDER, MANAGER))
@@ -78,7 +80,7 @@ USER_CREATORS_LIMITED = (MANAGER, HR)  # may not create / grant the Founder or M
 USER_EDITORS = (FOUNDER, HR)  # may open a user, edit it and send a password reset. HR cannot touch Founder / Manager / HR accounts, its own account or accounts awaiting approval.
 USER_PROTECTED_FROM_HR = (FOUNDER, MANAGER, HR)
 
-# Roles that may create (and edit / submit / cancel their own draft) admissions. The Founder role is the 'Founder / Super Administrator'.
+# Roles that may create (and edit / submit / cancel their own draft) admissions. The Founder role is the Founder & CEO (super admin).
 ADMISSION_CREATORS = (BDE, FOUNDER, MANAGER)
 # Roles that may open the Courses & Fees list (only Founder / Manager can change courses; everyone else is view-only).
 COURSE_VIEWERS = (FOUNDER, MANAGER, FINANCE, BDE_HEAD, HR)

@@ -37,6 +37,7 @@ def action(label, url, cls="btn-outline-secondary", icon=""):
 
 
 def form_page(request, form, *, title, submit="Save", breadcrumbs=(), cancel_url="", multipart=False, help_text="", extra=None, template="partials/form_page.html"):
-    ctx = {"form": form, "title": title, "submit": submit, "breadcrumbs": breadcrumbs, "cancel_url": cancel_url, "multipart": multipart, "help_text": help_text}
+    ctx = {"form": form, "title": title, "submit": submit, "breadcrumbs": breadcrumbs, "cancel_url": cancel_url, "multipart": multipart, "help_text": help_text,
+           "is_edit": bool(getattr(getattr(form, "instance", None), "pk", None))}  # an edit form only enables its save button once something changed
     ctx.update(extra or {})
     return render(request, template, ctx)

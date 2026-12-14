@@ -2173,9 +2173,14 @@ body {
 .multi-check .form-check-label { margin: 0; font-weight: 500; }
 .multi-check .multi-check-all { background: #f1f4f9; border-style: dashed; }
 
-/* IT Training / IT Services selector */
-.biz-switch { display: inline-flex; background: #eef0f4; border: 1px solid var(--border, #dfe3ea); border-radius: 999px; padding: 3px; gap: 2px; margin-left: .25rem; }
-.biz-switch button { border: 0; background: transparent; color: #4a5160; font-weight: 600; font-size: .82rem; padding: .3rem .8rem; border-radius: 999px; display: inline-flex; align-items: center; gap: .35rem; white-space: nowrap; cursor: pointer; }
-.biz-switch button.on { background: #14171d; color: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); }
-.biz-switch button:not(.on):hover { background: #fff; }
-@media (max-width: 575.98px) { .biz-switch button { padding: .3rem .55rem; font-size: .75rem; } .biz-switch button span { display: none; } .biz-switch button.on span { display: inline; } }
+
+/* password eye (always available, not only while focused) */
+.pw-wrap { position: relative; display: block; }
+.pw-wrap > input { padding-right: 2.6rem; }
+.pw-wrap input::-ms-reveal, .pw-wrap input::-ms-clear { display: none; }
+.pw-eye { position: absolute; top: 0; right: 0; height: 100%; min-width: 2.6rem; border: 0; background: transparent; color: #6b7384; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; border-radius: 0 .5rem .5rem 0; }
+.pw-eye:hover, .pw-eye:focus-visible { color: #14171d; }
+button[type=submit]:disabled { cursor: not-allowed; }
+/* the "2" in the sign-in page wordmark spins exactly like the sidebar's */
+.auth-wrap .brand-two, .auth-mobile-brand .brand-two { display: inline-block; transform-origin: 50% 58%; animation: e2e-two-spin 5s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .auth-wrap .brand-two, .auth-mobile-brand .brand-two { animation: none; } }

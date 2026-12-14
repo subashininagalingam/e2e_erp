@@ -8,6 +8,7 @@ urlpatterns = [
     path("me/", views.me, name="me"),
     path("check-in/", views.check_in, name="check_in"),
     path("check-out/", views.check_out, name="check_out"),
+    path("geo-ping/", views.geo_ping, name="geo_ping"),
     path("lunch/start/", views.lunch_start, name="lunch_start"),
     path("status/", views.presence_set, name="presence_set"),
     path("team-status/", views_r5.team_status, name="team_status"),

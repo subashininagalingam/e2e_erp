@@ -63,6 +63,8 @@ def build_steps(req):
 def _can_act_on(user, step):
     if step.request.user_id == user.pk or not user.is_active:
         return False
+    if user.role == R.FOUNDER:  # the Founder may decide any stage
+        return True
     if step.stage == RequestStep.REPORTING:
         return step.approver_id == user.pk
     return STAGE_ROLE.get(step.stage) in user.role_set
@@ -76,6 +78,10 @@ def actionable_steps(user):
     """Steps this user may decide right now (earlier stages complete, request still pending)."""
     from django.db.models import Q
 
+    if user.role == R.FOUNDER:
+        qs = (RequestStep.objects.filter(status=RequestStep.WAITING, request__status=Request.PENDING).exclude(request__user=user)
+              .select_related("request", "request__user", "request__user__reports_to").prefetch_related("request__steps").order_by("request__created_at"))
+        return list(qs)
     cond = Q(stage=RequestStep.REPORTING, approver=user)
     mine = [k for k, v in STAGE_ROLE.items() if v in user.role_set]
     if mine:
@@ -121,13 +127,20 @@ def _notify_unlocked(req):
 @transaction.atomic
 def submit(req, actor):
     """Called right after a Request is created: builds the chain and notifies the first approvers."""
-    build_steps(req)
+    founder_own = req.user.role == R.FOUNDER  # the Founder (super admin) is the top authority: their own requests need nobody's approval
+    if not founder_own:
+        build_steps(req)
     record_approval("hr_request", req, actor, "EMPLOYEE", "SUBMIT", "", Request.PENDING, label=str(req)[:100])
     log_audit("HR_REQUEST_SUBMITTED", actor=actor, obj=req, new={"kind": req.kind, "from": str(req.from_date), "to": str(req.to_date)})
     if not req.steps.exists():  # e.g. the Founder's own request: nobody above to approve
         req.status, req.decided_at = Request.APPROVED, timezone.now()
         req.save(update_fields=["status", "decided_at"])
-        record_approval("hr_request", req, actor, "SYSTEM", "APPROVE", Request.PENDING, Request.APPROVED, "No approver above the requester", label=str(req)[:100])
+        record_approval("hr_request", req, actor, "SYSTEM", "APPROVE", Request.PENDING, Request.APPROVED,
+                        "Self-approved by the Founder" if founder_own else "No approver above the requester", label=str(req)[:100])
+        if req.kind == Request.REGULARIZE:
+            from . import services
+
+            services.apply_regularization(req, actor)
         return req
     transaction.on_commit(lambda: _notify_unlocked(req))
     return req
@@ -142,7 +155,7 @@ def decide(step_id, user, decision, comment=""):
         raise WorkflowError("This request is no longer pending.")
     if not _can_act_on(user, step):
         raise WorkflowError("You are not an approver for this step.")
-    if not _is_unlocked(step):
+    if not _is_unlocked(step) and user.role != R.FOUNDER:
         raise WorkflowError("An earlier approval stage is still pending.")
     comment = (comment or "").strip()
     if decision == "REJECT" and not comment:
@@ -150,6 +163,8 @@ def decide(step_id, user, decision, comment=""):
     step.status = RequestStep.APPROVED if decision == "APPROVE" else RequestStep.REJECTED
     step.acted_by, step.acted_at, step.comment = user, timezone.now(), comment
     step.save()
+    if decision == "APPROVE" and user.role == R.FOUNDER:  # a Founder approval is final: it settles every other stage still waiting
+        req.steps.filter(status=RequestStep.WAITING).update(status=RequestStep.APPROVED, acted_by=user, acted_at=timezone.now(), comment="Approved by the Founder")
     record_approval("hr_request", req, user, step.stage, decision, Request.PENDING, step.status, comment, label=str(req)[:100])
     log_audit("HR_REQUEST_" + decision, actor=user, obj=req, new={"stage": step.stage}, comment=comment)
     if decision == "REJECT":

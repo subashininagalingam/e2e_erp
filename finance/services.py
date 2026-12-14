@@ -81,7 +81,7 @@ def verify_payment(payment_id, user, note=""):
         payment = Payment.objects.select_for_update().get(pk=payment_id)
         if payment.status != Payment.REPORTED:
             raise FinanceError("This payment has already been processed.")
-        if payment.reported_by_id == user.id:
+        if payment.reported_by_id == user.id and user.role != R.FOUNDER:  # the Founder (super admin) may verify their own entry
             raise FinanceError("You cannot verify a payment that you reported yourself.")
         adm = Admission.objects.select_for_update().get(pk=payment.admission_id)
         if adm.status != Admission.APPROVED:

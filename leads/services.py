@@ -248,7 +248,7 @@ def drop_stash(path):
 
 
 @transaction.atomic
-def import_sheet(actor, parsed, *, line, name, file_name, source, team_lead=None, owner=None):
+def import_sheet(actor, parsed, *, line, name, file_name, source, team_lead=None, owner=None, source_code="EXCEL", campaign=None):
     """Create the batch and the leads for every valid row. Duplicates and invalid rows are skipped and counted."""
     batch = LeadBatch.objects.create(name=name[:120], line=line, source=source[:60], file_name=file_name[:200], uploaded_by=actor, total_rows=parsed["total"],
                                      duplicates=parsed["counts"]["duplicate"], invalid=parsed["counts"]["invalid"], team_lead=team_lead or (owner.reports_to if owner and owner.role == R.BDE_HEAD else None))
@@ -259,7 +259,7 @@ def import_sheet(actor, parsed, *, line, name, file_name, source, team_lead=None
             continue
         d = r["data"]
         kw = dict(line=line, name=d["name"][:120], phone=d["phone"], phone_key=phone_key(d["phone"]), email=d.get("email", ""), city=d.get("city", "")[:80], notes=d.get("notes", ""),
-                  source="EXCEL", batch=batch, created_by=actor, created_at=now)
+                  source=source_code, campaign=campaign, batch=batch, created_by=actor, created_at=now)
         if line == Lead.TRAINING:
             kw.update(course_id=d.get("course_obj"), qualification=d.get("qualification", "")[:80], college=d.get("college", "")[:120], year_of_study=d.get("year_of_study", "")[:40],
                       preferred_mode=d.get("preferred_mode", ""), preferred_batch=d.get("preferred_batch", "")[:60])

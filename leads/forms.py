@@ -5,7 +5,7 @@ from core import roles as R
 from core.forms import BootstrapFormMixin
 from core.utils import today
 from . import services
-from .models import Lead, LeadActivity
+from .models import Lead, LeadActivity, SalesDailyReport
 
 DATE = lambda: forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")  # noqa: E731
 COMMON = ["name", "phone", "email", "city", "source", "campaign", "priority", "next_follow_up", "notes"]
@@ -121,7 +121,18 @@ class ImportForm(BootstrapFormMixin, forms.Form):
 
     def __init__(self, *args, actor, **kwargs):
         super().__init__(*args, **kwargs)
+        self.marketing = actor.role in R.MARKETING_ROLES
         self.fields["assign_to"].queryset = services.assignable_targets(actor)
+        if self.marketing:  # marketing hands the sheet over to the sales pool; the Founder / Manager distribute it
+            del self.fields["assign_to"]
+            from marketing.models import Campaign
+            self.fields["source"] = forms.ChoiceField(label="Where did these leads come from?", choices=[(k, v) for k, v in Lead.SOURCES if k in Lead.MARKETING_SOURCES])
+            self.fields["campaign"] = forms.ModelChoiceField(queryset=Campaign.objects.all(), required=False, label="Campaign (optional)", empty_label="No campaign")
+            order = ["line", "source", "campaign", "batch_name", "file"]
+            self.order_fields(order)
+            for f in self.fields.values():
+                if not f.widget.attrs.get("class"):
+                    f.widget.attrs["class"] = "form-select" if isinstance(f, forms.ChoiceField) else "form-control"
 
 
 class BulkAssignForm(forms.Form):
@@ -130,3 +141,22 @@ class BulkAssignForm(forms.Form):
     def __init__(self, *args, actor, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["target"].queryset = services.assignable_targets(actor)
+
+
+class SalesDailyReportForm(BootstrapFormMixin, forms.ModelForm):
+    class Meta:
+        model = SalesDailyReport
+        fields = ["date", "summary", "calls_made", "conversations", "meetings_demos", "leads_won", "admissions_submitted", "blockers"]
+        widgets = {"date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"), "summary": forms.Textarea(attrs={"rows": 4}), "blockers": forms.Textarea(attrs={"rows": 2})}
+
+    def __init__(self, *args, user, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.user = user
+
+    def clean_date(self):
+        d = self.cleaned_data["date"]
+        if d > today():
+            raise forms.ValidationError("You cannot report for a future date.")
+        if SalesDailyReport.objects.filter(user=self.user, date=d).exclude(pk=self.instance.pk).exists():
+            raise forms.ValidationError("You already submitted a report for this date.")
+        return d

@@ -144,6 +144,22 @@ def check_out(request):
     return _back(request)
 
 
+@staff_only
+@require_POST
+def geo_ping(request):
+    """Silent position report from an open page: leaving the office radius checks a WFO employee out automatically."""
+    from django.http import JsonResponse
+
+    try:
+        strikes = int(request.POST.get("strikes", "1"))
+    except ValueError:
+        strikes = 1
+    result = services.geo_ping(request.user, _geo(request), strikes)
+    if result == "OUT":
+        log_audit("CHECK_OUT_AUTO_GEOFENCE", request=request, comment="Left the office radius")
+    return JsonResponse({"result": result})
+
+
 # ================================================================== employee: requests
 STATUS_BADGE = {Request.PENDING: "SUBMITTED", Request.APPROVED: "APPROVED", Request.REJECTED: "REJECTED", Request.CANCELLED: "CANCELLED"}
 

@@ -389,3 +389,106 @@
     sync();
   });
 })();
+
+
+/* ---- form helpers: date/time pickers open on a click anywhere in the field, a password eye that always works, and "save only when something changed" ---- */
+(function () {
+  "use strict";
+  var PICKER = "input[type=date],input[type=time],input[type=datetime-local],input[type=month],input[type=week]";
+
+  // 1. Date / time pickers: open the native picker when the field is clicked, not only the little icon.
+  document.addEventListener("click", function (e) {
+    var el = e.target.closest ? e.target.closest(PICKER) : null;
+    if (!el || el.disabled || el.readOnly || typeof el.showPicker !== "function") return;
+    try { el.showPicker(); } catch (err) { /* already open, or the browser refuses outside a user gesture */ }
+  });
+
+  // 2. Password fields get their own eye button (the browser's built-in one only shows while the field is focused).
+  function addEye(input) {
+    if (input.dataset.eye || input.closest(".pw-wrap")) return;
+    input.dataset.eye = "1";
+    var wrap = document.createElement("span");
+    wrap.className = "pw-wrap";
+    input.parentNode.insertBefore(wrap, input);
+    wrap.appendChild(input);
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "pw-eye"; b.tabIndex = 0;
+    b.setAttribute("aria-label", "Show password"); b.setAttribute("aria-pressed", "false");
+    b.innerHTML = '<i class="bi bi-eye"></i>';
+    b.addEventListener("mousedown", function (e) { e.preventDefault(); });  // keep focus where it is
+    b.addEventListener("click", function () {
+      var show = input.type === "password";
+      input.type = show ? "text" : "password";
+      b.setAttribute("aria-label", show ? "Hide password" : "Show password");
+      b.setAttribute("aria-pressed", show ? "true" : "false");
+      b.firstChild.className = "bi " + (show ? "bi-eye-slash" : "bi-eye");
+    });
+    wrap.appendChild(b);
+  }
+  function eyes(root) { (root || document).querySelectorAll("input[type=password]").forEach(addEye); }
+  document.addEventListener("DOMContentLoaded", function () { eyes(); });
+
+  // 3. Edit forms: the save button stays disabled until a value really differs from what was loaded.
+  function snap(form) {
+    var parts = [];
+    form.querySelectorAll("input,select,textarea").forEach(function (f) {
+      if (!f.name || f.disabled || f.type === "submit" || f.type === "button" || f.name === "csrfmiddlewaretoken" || f.name === "next") return;
+      if (f.type === "file") { parts.push(f.name + "=" + (f.files && f.files.length ? "FILE:" + Array.prototype.map.call(f.files, function (x) { return x.name + x.size; }).join("|") : "")); return; }
+      if (f.type === "checkbox" || f.type === "radio") { parts.push(f.name + "[" + f.value + "]=" + f.checked); return; }
+      if (f.tagName === "SELECT" && f.multiple) { parts.push(f.name + "=" + Array.prototype.filter.call(f.options, function (o) { return o.selected; }).map(function (o) { return o.value; }).join(",")); return; }
+      parts.push(f.name + "=" + f.value);
+    });
+    return parts.join("\u0001");
+  }
+  function guard(form) {
+    if (form.dataset.dirtyReady) return;
+    var buttons = Array.prototype.filter.call(form.querySelectorAll("button[type=submit],button:not([type]),input[type=submit]"), function (b) { return !b.name && !b.hasAttribute("data-keep-enabled"); });
+    if (!buttons.length) return;
+    form.dataset.dirtyReady = "1";
+    var base = snap(form);
+    function refresh() {
+      var dirty = snap(form) !== base;
+      buttons.forEach(function (b) { b.disabled = !dirty; b.title = dirty ? "" : "Change something to enable saving"; });
+    }
+    form.addEventListener("input", refresh); form.addEventListener("change", refresh);
+    setInterval(refresh, 500);  // also catches values a script filled in without firing an event
+    refresh();
+    window.addEventListener("pageshow", function () { setTimeout(function () { base = snap(form); refresh(); }, 50); });
+  }
+  window.addEventListener("load", function () {
+    var editPage = /\/(edit|update)\/?$/.test(location.pathname);
+    setTimeout(function () {
+      document.querySelectorAll("form[data-dirty-only]").forEach(guard);
+      if (editPage) document.querySelectorAll("main form[method=post], .content form[method=post]").forEach(function (f) {
+        var a = f.getAttribute("action");
+        if (!a || a === location.pathname) guard(f);  // pages whose own template draws the form
+      });
+    }, 250);  // let page scripts finish filling dependent fields first
+  });
+})();
+
+
+/* ---- WFO: while checked in at the office, keep reading the position; two readings in a row outside the radius end the day (the server decides) ---- */
+(function () {
+  var w = document.querySelector("[data-geo-watch]");
+  if (!w || !navigator.geolocation) return;
+  var url = w.getAttribute("data-geo-watch"), strikes = 0, busy = false;
+  function csrf() { var m = document.cookie.match(/(?:^|; )csrftoken=([^;]+)/); return m ? decodeURIComponent(m[1]) : ""; }
+  function ping() {
+    if (busy) return; busy = true;
+    navigator.geolocation.getCurrentPosition(function (p) {
+      var body = new URLSearchParams({ lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy, strikes: strikes + 1 });
+      fetch(url, { method: "POST", credentials: "same-origin", headers: { "X-CSRFToken": csrf(), "Content-Type": "application/x-www-form-urlencoded" }, body: body })
+        .then(function (r) { return r.json(); })
+        .then(function (j) {
+          busy = false;
+          if (j.result === "OUT") { location.reload(); return; }
+          strikes = j.result === "OUTSIDE" ? strikes + 1 : 0;
+          if (j.result === "OUTSIDE" && strikes === 1) setTimeout(ping, 15000);  // confirm quickly before the next regular check
+        }).catch(function () { busy = false; });
+    }, function () { busy = false; }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 20000 });
+  }
+  setInterval(ping, 60000);
+  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") ping(); });
+  setTimeout(ping, 5000);
+})();
