@@ -473,22 +473,37 @@
   var w = document.querySelector("[data-geo-watch]");
   if (!w || !navigator.geolocation) return;
   var url = w.getAttribute("data-geo-watch"), strikes = 0, busy = false;
+  var isMobile = (navigator.userAgentData && navigator.userAgentData.mobile) || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);  // only a phone has a real GPS
+  if (!isMobile) return;
   function csrf() { var m = document.cookie.match(/(?:^|; )csrftoken=([^;]+)/); return m ? decodeURIComponent(m[1]) : ""; }
   function ping() {
     if (busy) return; busy = true;
     navigator.geolocation.getCurrentPosition(function (p) {
-      var body = new URLSearchParams({ lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy, strikes: strikes + 1 });
+      var body = new URLSearchParams({ lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy, strikes: strikes + 1, mobile: isMobile ? "1" : "0" });
       fetch(url, { method: "POST", credentials: "same-origin", headers: { "X-CSRFToken": csrf(), "Content-Type": "application/x-www-form-urlencoded" }, body: body })
         .then(function (r) { return r.json(); })
         .then(function (j) {
           busy = false;
           if (j.result === "OUT") { location.reload(); return; }
           strikes = j.result === "OUTSIDE" ? strikes + 1 : 0;
-          if (j.result === "OUTSIDE" && strikes === 1) setTimeout(ping, 15000);  // confirm quickly before the next regular check
         }).catch(function () { busy = false; });
     }, function () { busy = false; }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 20000 });
   }
   setInterval(ping, 60000);
   document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") ping(); });
   setTimeout(ping, 5000);
+})();
+
+/* New user form: choosing Employee / Intern fills the (locked) Employee ID straight away. */
+(function () {
+  var sel = document.getElementById("id_staff_type"), box = document.getElementById("id_employee_code");
+  if (!sel || !box || !sel.dataset.codeUrl) return;
+  function load() {
+    fetch(sel.dataset.codeUrl + "?type=" + encodeURIComponent(sel.value), { credentials: "same-origin" })
+      .then(function (r) { return r.json(); })
+      .then(function (d) { if (d && d.code) box.value = d.code; })
+      .catch(function () {});
+  }
+  sel.addEventListener("change", load);
+  load();
 })();

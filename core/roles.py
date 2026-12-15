@@ -52,6 +52,8 @@ CHOICES = [
 # Roles that may see organisation-wide financial data.
 FINANCIAL_VIEWERS = (FOUNDER, FINANCE)
 
+INTERN_ROLES = (INTERN, TECH_INTERN, MKT_INTERN)  # employee IDs of these roles are E2E-I01, E2E-I02 ...
+
 # Everyone who works for the organisation (all roles except STUDENT). They all get attendance, requests and tasks.
 STAFF = tuple(code for code, _ in CHOICES if code != STUDENT)
 NO_TEAM_TASKS = (TECH_INTERN,)  # roles that see only their own tasks (no Team Tasks page)

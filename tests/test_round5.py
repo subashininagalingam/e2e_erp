@@ -93,12 +93,13 @@ class ProfileTests(R5Base):
         self.assertEqual((u.work_mode, str(u.date_of_birth), u.employment_status), ("WFH", "1998-04-01", "ACTIVE"))
         self.assertTrue(u.employee_code)
 
-    def test_duplicate_employee_id_rejected(self):
+    def test_employee_id_is_generated_and_cannot_be_typed(self):
         self.login(self.founder)
         self.client.post("/accounts/users/new/", self.payload(employee_code="E-1"))
-        r = self.client.post("/accounts/users/new/", self.payload(username="second", employee_code="e-1"))
-        self.assertEqual(r.status_code, 200)
-        self.assertFalse(User.objects.filter(username="second").exists())
+        self.client.post("/accounts/users/new/", self.payload(username="second", employee_code="E-1"))
+        codes = list(User.objects.filter(username__in=["newemp", "second"]).values_list("employee_code", flat=True))
+        self.assertEqual(len(set(codes)), 2)
+        self.assertNotIn("E-1", codes)
 
     def test_birthday_banner_shows_name_only(self):
         self.emp.date_of_birth = today().replace(year=1995)

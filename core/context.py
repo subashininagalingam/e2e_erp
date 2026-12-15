@@ -165,8 +165,9 @@ def erp_context(request):
 
     biz = B.current(request)
     hidden = B.SERVICES_ONLY if biz == B.TRAINING else B.TRAINING_ONLY
+    founder_skip = ("admissions:manager_queue", "admissions:client_manager_queue")  # the Founder approves from the Approval Center instead
     for section, label, name, icon, allowed in NAV:
-        if (user.role in allowed or (user.role == R.FOUNDER and section != "My Learning")) and name not in hidden:  # the Founder (super admin) sees every page
+        if (user.role in allowed or (user.role == R.FOUNDER and section != "My Learning" and name not in founder_skip)) and name not in hidden:  # the Founder (super admin) sees every page
             url = reverse(name)
             if any(i["url"] == url or i["label"] == label for i in all_items):  # two entries may share a page (the Founder sees both)
                 continue

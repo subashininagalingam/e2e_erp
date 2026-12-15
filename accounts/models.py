@@ -80,6 +80,41 @@ class UserManager(DjangoUserManager):
         return super().create_superuser(username, email, password, **extra_fields)
 
 
+
+def _code_state(intern):
+    import re
+
+    from core.models import Sequence  # lazy: core.models is loaded after accounts
+
+    pattern = re.compile(r"^E2E-I(\d+)$" if intern else r"^E2E-(?:EMP-)?(\d+)$")
+    name = "intern_code" if intern else "staff_code"
+    used = [int(m.group(1)) for c in User.objects.exclude(employee_code="").values_list("employee_code", flat=True) if (m := pattern.match(c))]
+    seq = Sequence.objects.filter(name=name, scope="all").first()
+    return name, max(used + [seq.last_value if seq else 0])
+
+
+def _fmt(n, intern):
+    return f"E2E-I{n:02d}" if intern else f"E2E-{n:02d}"
+
+
+def peek_employee_code(intern=False):
+    """The ID the next employee / intern would get (shown in the form; nothing is reserved)."""
+    return _fmt(_code_state(intern)[1] + 1, intern)
+
+
+def next_employee_code(intern=False):
+    """Employees get E2E-01, E2E-02 ...; interns get E2E-I01, E2E-I02 ... (separate counters).
+    The counter continues from the highest number already used (including old E2E-EMP-0005 style IDs)."""
+    from core.models import Sequence
+
+    while True:
+        name, top = _code_state(intern)
+        Sequence.objects.update_or_create(name=name, scope="all", defaults={"last_value": top})
+        code = _fmt(Sequence.next(name, "all"), intern)
+        if not User.objects.filter(employee_code=code).exists():
+            return code
+
+
 class User(AbstractUser):
     role = models.CharField("Primary role", max_length=20, choices=R.CHOICES, default=R.BDE)
     extra_roles = models.CharField("Additional roles", max_length=200, blank=True, default="", help_text="Stored as ,ROLE,ROLE, - use the form to change it.")
@@ -187,9 +222,7 @@ class User(AbstractUser):
         if getattr(self, "_primary_role", None):  # a session-level "active role" must never be written to the database
             self.role = self._primary_role
         if not self.employee_code and self.role in R.STAFF:
-            from core.models import Sequence  # lazy: core.models is loaded after accounts
-
-            self.employee_code = f"E2E-EMP-{Sequence.next('employee', 'all'):04d}"
+            self.employee_code = next_employee_code(intern=self.role in R.INTERN_ROLES)
         super().save(*args, **kwargs)
         # Mirror the role into a Django Group so Django's permission machinery / admin can use it.
         group, _ = Group.objects.get_or_create(name=self.get_role_display())

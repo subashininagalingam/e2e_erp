@@ -67,6 +67,8 @@ class UserCreateForm(BootstrapFormMixin, forms.ModelForm):
     password1 = forms.CharField(label="Password", widget=forms.PasswordInput, help_text="Minimum 10 characters; avoid common passwords. The user must change it at first login.")
     password2 = forms.CharField(label="Confirm password", widget=forms.PasswordInput)
     also_roles = also_roles_field()
+    staff_type = forms.ChoiceField(label="Employee / Intern", choices=[("EMPLOYEE", "Employee"), ("INTERN", "Intern")], initial="EMPLOYEE", required=False,
+                                   help_text="Decides the Employee ID (Employee: E2E-01, Intern: E2E-I01). The role does not change it.")
     student = forms.ModelChoiceField(queryset=None, required=False, label="Student record",
                                      help_text="Only for the Student role: the admitted student this login belongs to.")
 
@@ -75,7 +77,7 @@ class UserCreateForm(BootstrapFormMixin, forms.ModelForm):
         fields = ["username", "first_name", "last_name", "employee_code", "email", "phone", "date_of_birth", "role", "designation", "joining_date", "reports_to", "team",
                   "employment_status", "work_mode", "shift_start", "shift_end", "track_attendance"]
         labels = {"employee_code": "Employee ID", "date_of_birth": "Date of birth"}
-        help_texts = {"employee_code": "Leave empty to generate the next ID automatically (E2E-EMP-0001...)."}
+        help_texts = {"employee_code": "Generated automatically from Employee / Intern."}
         widgets = {"joining_date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"), "date_of_birth": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"), "shift_start": forms.TimeInput(attrs={"type": "time"}, format="%H:%M"), "shift_end": forms.TimeInput(attrs={"type": "time"}, format="%H:%M")}
 
     def __init__(self, *args, creator=None, **kwargs):
@@ -83,6 +85,14 @@ class UserCreateForm(BootstrapFormMixin, forms.ModelForm):
         from admissions.models import Student
 
         self.creator = creator
+        from accounts.models import peek_employee_code
+
+        ids = self.fields["employee_code"]
+        ids.disabled, ids.required = True, False  # never typed: it is generated from the Employee / Intern choice
+        stype = (self.data.get("staff_type") if self.is_bound else None) or "EMPLOYEE"
+        self.order_fields([f for f in self.fields if f not in ("staff_type", "employee_code")][:3] + ["staff_type", "employee_code"])  # Employee/Intern right before the ID
+        ids.initial = peek_employee_code(intern=stype == "INTERN")
+        self.fields["staff_type"].widget.attrs["data-code-url"] = reverse("accounts:next_code")
         for n in ("employment_status", "work_mode"):  # have model defaults (Active / WFO); old clients that do not send them still work
             self.fields[n].required = False
         self.fields["email"].required = True
@@ -126,6 +136,10 @@ class UserCreateForm(BootstrapFormMixin, forms.ModelForm):
         user.set_password(self.cleaned_data["password1"])
         user.set_extra_roles(self.cleaned_data.get("also_roles") or [])
         user.must_change_password = True
+        if not user.employee_code and user.role in R.STAFF:
+            from accounts.models import next_employee_code
+
+            user.employee_code = next_employee_code(intern=self.cleaned_data.get("staff_type") == "INTERN")
         if user.role == R.STUDENT:
             user.track_attendance = False
         if self.creator is not None:
@@ -208,7 +222,7 @@ class TeamForm(BootstrapFormMixin, forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["head"].queryset = User.objects.filter(role=R.BDE_HEAD, is_active=True)
+        self.fields["head"].queryset = reports_to_queryset()  # exactly the people offered in "Reports to"
         self.fields["head"].required = False
 
 

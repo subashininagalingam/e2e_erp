@@ -350,7 +350,7 @@ class BusinessSwitch(Helpers, ERPTestCase):
         self.assertEqual(r.context["business"], "SERVICES")
         self.assertIn("IT Services", nav)
         self.assertNotIn("IT Training", nav)
-        self.assertEqual(nav["IT Services"], ["Clients", "New Client", "Manager Queue", "Founder Approval Center"])  # the Founder (super admin) sees both queues
+        self.assertEqual(nav["IT Services"], ["Clients", "New Client", "Founder Approval Center"])  # the Founder has no Manager Queue entry
         self.assertEqual(nav["Services Fees & EMI"], ["Payment Verification", "Financial Ledger", "Invoices & Receipts", "EMI Plans", "Upcoming EMI", "Overdue EMI", "Reminder History"])
         self.assertContains(r, "Active clients")  # services dashboard on the same dashboard link
         self.switch("TRAINING")
@@ -653,9 +653,13 @@ class WfoGeofenceAutoCheckout(ERPTestCase):
         self.assertTrue(hs.today_state(self.bde1)["geo_watch"])
         self.assertEqual(hs.geo_ping(self.bde1, inside, 1), "IN")
         self.assertEqual(hs.geo_ping(self.bde1, far, 1), "OUTSIDE")  # one reading never ends the day
-        self.assertEqual(hs.geo_ping(self.bde1, {**far, "accuracy": 900}, 2), "IGNORED")  # too rough to trust
+        self.assertEqual(hs.geo_ping(self.bde1, far, 2), "OUTSIDE")
+        self.assertEqual(hs.geo_ping(self.bde1, {**far, "accuracy": 900}, 3), "IGNORED")  # too rough to trust
+        self.assertEqual(hs.geo_ping(self.bde1, {**far, "accuracy": 500}, 3), "IGNORED")
+        self.assertEqual(hs.geo_ping(self.bde1, far, 3, mobile=False), "IGNORED")  # a laptop's location is only a guess
+        self.assertEqual(hs.geo_ping(self.bde1, {"lat": 10.3675, "lng": 77.9803, "accuracy": 90}, 3), "IN")  # ~89 m +- 90 m: not clearly outside
         self.assertTrue(hs.open_session(self.bde1))
-        self.assertEqual(hs.geo_ping(self.bde1, far, 2), "OUT")
+        self.assertEqual(hs.geo_ping(self.bde1, far, 3), "OUT")
         self.assertIsNone(hs.open_session(self.bde1))
         s = AttendanceSession.objects.filter(attendance__user=self.bde1).latest("check_in")
         self.assertTrue(s.auto_closed)
@@ -667,12 +671,80 @@ class WfoGeofenceAutoCheckout(ERPTestCase):
         far = {"lat": 10.3700, "lng": 77.9803, "accuracy": 20}
         hs.check_in(self.bde2, geo=inside)
         hs.start_lunch(self.bde2)
-        self.assertEqual(hs.geo_ping(self.bde2, far, 3), "IGNORED")
+        self.assertEqual(hs.geo_ping(self.bde2, far, 5), "IGNORED")
         hs.check_in(self.bde3, on_duty=True, duty_note="client visit")
-        self.assertEqual(hs.geo_ping(self.bde3, far, 3), "IGNORED")
+        self.assertEqual(hs.geo_ping(self.bde3, far, 5), "IGNORED")
 
     def test_assets_are_versioned_and_test_sound_gone(self):
         self.login(self.bde1)
         r = self.client.get("/")
         self.assertRegex(r.content.decode(), r"js/app\.js\?v=\d+")
         self.assertNotContains(r, "Test sound")
+
+
+class StaffCodesTeamHeadAndNav(ERPTestCase):
+    def test_codes_employee_and_intern(self):
+        from accounts.forms import UserCreateForm
+
+        def make(username, role, st):
+            f = UserCreateForm(data={"username": username, "email": f"{username}@x.com", "role": role, "staff_type": st, "password1": "Zq9!vLm2#pRt", "password2": "Zq9!vLm2#pRt",
+                                     "first_name": "A", "designation": "x", "joining_date": "2026-01-01", "phone": "9876543210",
+                                     "date_of_birth": "1998-01-01", "reports_to": self.manager.pk}, creator=self.founder)
+            self.assertTrue(f.is_valid(), f.errors)
+            return f.save().employee_code
+
+        a, b = make("nu1", "EMPLOYEE", "EMPLOYEE"), make("nu2", "EMPLOYEE", "EMPLOYEE")
+        i1 = make("nu3", "BDE", "INTERN")
+        i2 = make("nu4", "INTERN", "INTERN")
+        e3 = make("nu5", "INTERN", "EMPLOYEE")  # the choice decides, not the role
+        self.assertRegex(a, r"^E2E-\d\d$")
+        self.assertNotEqual(a, b)
+        self.assertRegex(i1, r"^E2E-I\d\d$")
+        self.assertRegex(i2, r"^E2E-I\d\d$")
+        self.assertRegex(e3, r"^E2E-\d\d$")
+        self.assertNotEqual(i1, i2)
+
+    def test_team_head_choices_match_reports_to(self):
+        from accounts.forms import TeamForm, reports_to_queryset
+
+        self.assertEqual(set(TeamForm().fields["head"].queryset), set(reports_to_queryset()))
+
+    def test_founder_nav_hides_manager_queue(self):
+        self.login(self.founder)
+        self.assertNotContains(self.client.get("/accounts/users/"), "Manager Queue")
+        self.login(self.manager)
+        self.assertContains(self.client.get("/"), "Manager Queue")
+
+    def test_codes_continue_from_existing(self):
+        from accounts.models import next_employee_code
+
+        self.hr = self.finance
+        self.hr.employee_code = "E2E-EMP-0050"
+        self.hr.save()
+        self.tech.employee_code = "E2E-I14"
+        self.tech.save()
+        self.assertEqual(next_employee_code(), "E2E-51")
+        self.assertEqual(next_employee_code(intern=True), "E2E-I15")
+
+    def test_id_field_locked_and_preview_endpoint(self):
+        from accounts.forms import UserCreateForm
+
+        f = UserCreateForm(creator=self.founder)
+        self.assertTrue(f.fields["employee_code"].disabled)
+        self.login(self.founder)
+        d = self.client.get("/accounts/users/next-code/?type=INTERN").json()
+        self.assertRegex(d["code"], r"^E2E-I\d\d$")
+        self.assertRegex(self.client.get("/accounts/users/next-code/").json()["code"], r"^E2E-\d\d$")
+        page = self.client.get("/accounts/users/new/")
+        self.assertContains(page, "data-code-url")
+        self.login(self.bde1)
+        self.assertEqual(self.client.get("/accounts/users/next-code/").status_code, 403)
+
+    def test_typed_id_is_ignored(self):
+        from accounts.forms import UserCreateForm
+
+        f = UserCreateForm(data={"username": "nu9", "email": "n9@x.com", "role": "EMPLOYEE", "staff_type": "INTERN", "employee_code": "HACK-1", "first_name": "A",
+                                 "password1": "Zq9!vLm2#pRt", "password2": "Zq9!vLm2#pRt", "designation": "x", "joining_date": "2026-01-01", "phone": "9876543210",
+                                 "date_of_birth": "1998-01-01", "reports_to": self.manager.pk}, creator=self.founder)
+        self.assertTrue(f.is_valid(), f.errors)
+        self.assertRegex(f.save().employee_code, r"^E2E-I\d\d$")

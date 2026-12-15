@@ -88,6 +88,16 @@ def user_list(request):
 
 
 @role_required(*R.USER_CREATORS)
+def next_code(request):
+    """Preview of the Employee ID for the Employee / Intern select on the new-user form."""
+    from django.http import JsonResponse
+
+    from .models import peek_employee_code
+
+    return JsonResponse({"code": peek_employee_code(intern=request.GET.get("type") == "INTERN")})
+
+
+@role_required(*R.USER_CREATORS)
 def user_create(request):
     initial = {}
     sid = request.GET.get("student")

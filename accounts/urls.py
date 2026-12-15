@@ -18,6 +18,7 @@ urlpatterns = [
     path("profile/", views.profile, name="profile"),
     path("users/", views.user_list, name="user_list"),
     path("users/new/", views.user_create, name="user_create"),
+    path("users/next-code/", views.next_code, name="next_code"),
     path("switch-role/", views.switch_role, name="switch_role"),
     path("users/<int:pk>/delete/", views.user_delete, name="user_delete"),
     path("users/pending/", views.user_pending, name="user_pending"),
