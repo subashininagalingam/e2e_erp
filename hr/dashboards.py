@@ -20,7 +20,7 @@ def employee_ctx(request):
     ctx["presence"] = services.get_presence(user)
     ctx["presence_choices"] = services.Presence.STATUSES
     ctx["pending_requests"] = Request.objects.filter(user=user, status=Request.PENDING).count()
-    ctx["waiting_for_me"] = len(workflow.actionable_steps(user))
+    ctx["waiting_for_me"] = len(workflow.actionable_steps(user, strict=True))
     t = today()
     mine = Task.objects.filter(assigned_to=user)
     ctx["task_counts"] = mine.aggregate(open=Count("id", filter=Q(status__in=Task.OPEN)), overdue=Count("id", filter=Q(status__in=Task.OPEN, due_date__lt=t)),
@@ -78,7 +78,7 @@ def hr_context(request):
         {"label": "Checked in now", "value": c["in"], "icon": "box-arrow-in-right", "tone": "success", "hint": f"{c['out']} already checked out"},
         {"label": "On leave today", "value": c["leave"], "icon": "calendar2-x", "tone": "info"},
         {"label": "Not checked in", "value": c["missing"] if working else 0, "icon": "person-x", "tone": "danger", "hint": f"{c['late']} late today"},
-        {"label": "Requests pending", "value": pending_total, "icon": "inbox", "tone": "warning", "hint": f"{len(workflow.actionable_steps(request.user))} waiting for you"},
+        {"label": "Requests pending", "value": pending_total, "icon": "inbox", "tone": "warning", "hint": f"{len(workflow.actionable_steps(request.user, strict=True))} waiting for you"},
         {"label": "Overdue tasks", "value": overdue, "icon": "exclamation-triangle", "tone": "danger", "hint": "across all employees"},
     ]
     pending = Request.objects.filter(status=Request.PENDING).select_related("user").prefetch_related("steps")[:8]

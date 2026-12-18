@@ -14,7 +14,8 @@
     <div class="col-md-4">{% include "partials/_field.html" with field=form.assigned_to %}</div>
     <div class="col-12">{% include "partials/_field.html" with field=form.description %}</div>
     <div class="col-md-4">{% include "partials/_field.html" with field=form.priority %}</div>
-    <div class="col-md-4">{% include "partials/_field.html" with field=form.due_date %}</div>
+    <div class="col-6 col-md-4">{% include "partials/_field.html" with field=form.due_date %}</div>
+    <div class="col-6 col-md-4">{% include "partials/_field.html" with field=form.due_time %}</div>
     {% if form.start_date %}<div class="col-md-4">{% include "partials/_field.html" with field=form.start_date %}</div>
     <div class="col-md-8">{% include "partials/_field.html" with field=form.campaign %}</div>
     <div class="col-12">{% include "partials/_field.html" with field=form.reference_links %}</div>{% endif %}

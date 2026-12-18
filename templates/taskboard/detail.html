@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load erp %}
 {% block content %}
-<div class="page-head"><div><h1>{{ task.title }}</h1><p class="text-muted">Allocated by {{ task.assigned_by }} to {{ task.assigned_to }} · {{ task.get_priority_display }} priority{% if task.due_date %} · due {{ task.due_date|date:"d M Y" }}{% if task.is_overdue %} <span class="badge bg-danger">overdue</span>{% endif %}{% endif %}</p></div>
+<div class="page-head"><div><h1>{{ task.title }}</h1><p class="text-muted">Allocated by {{ task.assigned_by }} to {{ task.assigned_to }} · {{ task.get_priority_display }} priority{% if task.due_date %} · due {{ task.due_date|date:"d M Y" }}{% if task.due_time %}, {{ task.due_time|time:"h:i A" }}{% endif %}{% if task.is_overdue %} <span class="badge bg-danger">overdue</span>{% endif %}{% endif %}</p></div>
   <div class="actions"><span class="badge bg-secondary align-self-center fs-6">{{ task.get_status_display }}</span></div></div>
 <div class="row g-3">
   <div class="col-lg-7" data-aos="fade-up">
@@ -60,7 +60,7 @@
         </div>
       </form>
       {% if extend_form %}<hr><form method="post" action="{% url 'taskboard:extend' task.pk %}" class="row g-2 align-items-end">{% csrf_token %}
-        <div class="col-md-4"><label class="form-label small">{{ extend_form.due_date.label }}</label>{{ extend_form.due_date }}</div><div class="col-md-5"><label class="form-label small">{{ extend_form.note.label }}</label>{{ extend_form.note }}</div>
+        <div class="col-md-2"><label class="form-label small">{{ extend_form.due_date.label }}</label>{{ extend_form.due_date }}</div><div class="col-md-2"><label class="form-label small">{{ extend_form.due_time.label }}</label>{{ extend_form.due_time }}</div><div class="col-md-5"><label class="form-label small">{{ extend_form.note.label }}</label>{{ extend_form.note }}</div>
         <div class="col-md-3"><button class="btn btn-outline-secondary w-100" type="submit">Change due date</button></div></form>{% endif %}
     </div></div>
     {% endif %}

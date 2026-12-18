@@ -50,6 +50,8 @@ def scope_users_bde(user, qs):
 def can_view_document(user, doc):
     if not user.is_authenticated or not user.is_active:
         return False
+    if doc.kind == "PROFILE_PHOTO":  # a profile picture is shown to every signed-in colleague
+        return True
     if user.role in (roles.FOUNDER, roles.MANAGER, roles.FINANCE):
         return True
     if doc.uploaded_by_id == user.id:

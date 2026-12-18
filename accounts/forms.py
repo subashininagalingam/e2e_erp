@@ -55,6 +55,16 @@ def require_employee_profile(form, d):
             form.add_error("employee_code", "This employee ID is already used.")
 
 
+def clean_internship(form, d, required=False):
+    start, end = d.get("internship_start"), d.get("internship_end")
+    if required:
+        for name, val in (("internship_start", start), ("internship_end", end)):
+            if not val:
+                form.add_error(name, "Required for an intern.")
+    if start and end and end < start:
+        form.add_error("internship_end", "The end date must be on or after the start date.")
+
+
 def reports_to_queryset():
     return User.objects.filter(is_active=True, role__in=R.STAFF).order_by("first_name", "username")
 
@@ -75,10 +85,10 @@ class UserCreateForm(BootstrapFormMixin, forms.ModelForm):
     class Meta:
         model = User
         fields = ["username", "first_name", "last_name", "employee_code", "email", "phone", "date_of_birth", "role", "designation", "joining_date", "reports_to", "team",
-                  "employment_status", "work_mode", "shift_start", "shift_end", "track_attendance"]
+                  "employment_status", "work_mode", "shift_start", "shift_end", "track_attendance", "internship_start", "internship_end"]
         labels = {"employee_code": "Employee ID", "date_of_birth": "Date of birth"}
         help_texts = {"employee_code": "Generated automatically from Employee / Intern."}
-        widgets = {"joining_date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"), "date_of_birth": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"), "shift_start": forms.TimeInput(attrs={"type": "time"}, format="%H:%M"), "shift_end": forms.TimeInput(attrs={"type": "time"}, format="%H:%M")}
+        widgets = {"internship_start": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"), "internship_end": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"), "joining_date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"), "date_of_birth": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"), "shift_start": forms.TimeInput(attrs={"type": "time"}, format="%H:%M"), "shift_end": forms.TimeInput(attrs={"type": "time"}, format="%H:%M")}
 
     def __init__(self, *args, creator=None, **kwargs):
         super().__init__(*args, **kwargs)
@@ -93,6 +103,9 @@ class UserCreateForm(BootstrapFormMixin, forms.ModelForm):
         self.order_fields([f for f in self.fields if f not in ("staff_type", "employee_code")][:3] + ["staff_type", "employee_code"])  # Employee/Intern right before the ID
         ids.initial = peek_employee_code(intern=stype == "INTERN")
         self.fields["staff_type"].widget.attrs["data-code-url"] = reverse("accounts:next_code")
+        for n in ("internship_start", "internship_end"):  # only used for interns: the form shows them when "Intern" is chosen
+            self.fields[n].required = False
+            self.fields[n].widget.attrs["data-intern-only"] = "1"
         for n in ("employment_status", "work_mode"):  # have model defaults (Active / WFO); old clients that do not send them still work
             self.fields[n].required = False
         self.fields["email"].required = True
@@ -122,6 +135,10 @@ class UserCreateForm(BootstrapFormMixin, forms.ModelForm):
         clean_shift(self, d)
         clean_also_roles(self, d, self.creator)
         require_employee_profile(self, d)
+        if d.get("staff_type") == "INTERN" and d.get("role") != R.STUDENT:
+            clean_internship(self, d, required=True)
+        else:
+            d["internship_start"] = d["internship_end"] = None
         role = d.get("role")
         if role == R.STUDENT:
             if not d.get("student"):
@@ -164,9 +181,9 @@ class UserEditForm(BootstrapFormMixin, forms.ModelForm):
     class Meta:
         model = User
         fields = ["first_name", "last_name", "employee_code", "email", "phone", "date_of_birth", "role", "designation", "joining_date", "reports_to", "team", "employment_status", "work_mode",
-                  "shift_start", "shift_end", "track_attendance", "is_active"]
+                  "shift_start", "shift_end", "track_attendance", "is_active", "internship_start", "internship_end"]
         labels = {"employee_code": "Employee ID", "date_of_birth": "Date of birth"}
-        widgets = {"joining_date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"), "date_of_birth": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"), "shift_start": forms.TimeInput(attrs={"type": "time"}, format="%H:%M"), "shift_end": forms.TimeInput(attrs={"type": "time"}, format="%H:%M")}
+        widgets = {"internship_start": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"), "internship_end": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"), "joining_date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"), "date_of_birth": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"), "shift_start": forms.TimeInput(attrs={"type": "time"}, format="%H:%M"), "shift_end": forms.TimeInput(attrs={"type": "time"}, format="%H:%M")}
 
     def __init__(self, *args, editor=None, **kwargs):
         super().__init__(*args, **kwargs)
@@ -175,6 +192,11 @@ class UserEditForm(BootstrapFormMixin, forms.ModelForm):
             self.fields[n].required = False
         self.fields["email"].required = True
         self.fields["team"].required = False
+        if self.instance.pk and self.instance.is_intern:
+            for n in ("internship_start", "internship_end"):
+                self.fields[n].required = False  # old interns have no dates yet - HR can fill them in when convenient
+        else:
+            self.fields.pop("internship_start"), self.fields.pop("internship_end")
         if editor is not None and editor.role == R.HR:  # HR can never hand out the Founder / Manager role
             self.fields["role"].choices = [c for c in R.CHOICES if c[0] in R.MANAGER_CAN_CREATE]
         qs = reports_to_queryset()
@@ -186,6 +208,8 @@ class UserEditForm(BootstrapFormMixin, forms.ModelForm):
     def clean(self):
         d = super().clean()
         clean_shift(self, d)
+        if "internship_end" in self.fields:
+            clean_internship(self, d)
         clean_also_roles(self, d, creator=self.editor)
         if self.editor is not None and self.editor.role == R.HR and d.get("role") not in R.MANAGER_CAN_CREATE:
             self.add_error("role", "Only the Founder can give the Founder or Manager role.")

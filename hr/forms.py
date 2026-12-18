@@ -125,17 +125,43 @@ class RequestForm(BootstrapFormMixin, forms.ModelForm):
             hours = (Decimal((datetime.combine(start, e) - datetime.combine(start, s)).seconds) / Decimal(3600)).quantize(Decimal("0.01"))
             if hours > MAX_PERMISSION_HOURS:
                 self.add_error("end_time", f"A permission can be at most {MAX_PERMISSION_HOURS:g} hours. Apply for leave instead.")
+            self.over_limit_note = ""
             limit = cfg.monthly_permission_hours
-            if limit and self.kind == Request.PERMISSION:
-                ms, me = month_bounds(start)
-                used = Request.objects.filter(user=self.user, kind=Request.PERMISSION, status__in=(Request.PENDING, Request.APPROVED),
-                                              from_date__gte=ms, from_date__lte=me).aggregate(t=Sum("hours"))["t"] or Decimal("0")
+            if limit and self.kind == Request.PERMISSION:  # over the monthly limit: warn, still allow - the extra hours are loss of pay
+                used = self.permission_used(start)
                 if used + hours > limit:
-                    self.add_error("end_time", f"Monthly permission limit is {limit:g} h; you have already used/requested {used:g} h.")
+                    extra = used + hours - limit
+                    self.over_limit_note = (f"Company rule: {limit:g} h of permission per month. You have used/requested {used:g} h this month, so {extra:g} h of this request "
+                                            f"is above the limit and will be treated as loss of pay.")
             self.hours, self.days = hours, Decimal("0")
         if self.kind in (Request.COMP_LEAVE, Request.COMP_PERMISSION) and d.get("compensate_on") and d["compensate_on"] == start:
             self.add_error("compensate_on", "The compensation day must be a different day from the request day.")
         return d
+
+    def permission_used(self, day):
+        ms, me = month_bounds(day)
+        return Request.objects.filter(user=self.user, kind=Request.PERMISSION, status__in=(Request.PENDING, Request.APPROVED),
+                                      from_date__gte=ms, from_date__lte=me).aggregate(t=Sum("hours"))["t"] or Decimal("0")
+
+    def permission_note(self):
+        """Shown on the form: the monthly rule and how much of it is already used."""
+        limit = HRSettings.load().monthly_permission_hours
+        if self.kind != Request.PERMISSION or not limit:
+            return ""
+        used = self.permission_used(today())
+        return (f"Company rule: {limit:g} h of permission per month. You have used/requested {used:g} h this month. "
+                f"You can apply for more, but hours above {limit:g} h are loss of pay.")
+
+    def lop_warning(self):
+        """Box shown inside the permission form once the month's free permission hours are used up (or the date picked falls in such a month)."""
+        limit = HRSettings.load().monthly_permission_hours
+        if self.kind != Request.PERMISSION or not limit:
+            return ""
+        used = self.permission_used(today())
+        if used >= limit:
+            return (f"This will be considered as Loss of Pay (LOP). You have already used {used:g} h of the {limit:g} h monthly permission, "
+                    f"so the hours you apply for now will be deducted from your salary.")
+        return ""
 
     def _sick_leave_ok(self, start, end, days):
         """Sick leave: not on Monday / Friday / Saturday, and at most one day in a calendar month (pending + approved requests count)."""
@@ -357,3 +383,45 @@ class OnDutyForm(BootstrapFormMixin, forms.ModelForm):
         if commit:
             r.save()
         return r
+
+
+class ProductivityReportForm(BootstrapFormMixin, forms.ModelForm):
+    class Meta:
+        from .models import ProductivityReport as _M
+
+        model = _M
+        fields = ["date", "tasks_planned", "tasks_completed", "blockers", "hours_worked", "tomorrow_plan"]
+        widgets = {"date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"), "tasks_planned": forms.Textarea(attrs={"rows": 3}),
+                   "tasks_completed": forms.Textarea(attrs={"rows": 4}), "blockers": forms.Textarea(attrs={"rows": 2}), "tomorrow_plan": forms.Textarea(attrs={"rows": 3}),
+                   "hours_worked": forms.NumberInput(attrs={"step": "0.5", "min": "0", "max": "24"})}
+
+    def __init__(self, *args, user, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.user = user
+
+    def clean_date(self):
+        from core.utils import today
+        from .models import ProductivityReport
+
+        d = self.cleaned_data["date"]
+        if d > today():
+            raise forms.ValidationError("You cannot report for a future date.")
+        if ProductivityReport.objects.filter(user=self.user, date=d).exclude(pk=self.instance.pk).exists():
+            raise forms.ValidationError("You already submitted a report for this date.")
+        return d
+
+    def clean_hours_worked(self):
+        h = self.cleaned_data["hours_worked"]
+        if h < 0 or h > 24:
+            raise forms.ValidationError("Enter hours between 0 and 24.")
+        return h
+
+
+class ProductivityReplyForm(BootstrapFormMixin, forms.Form):
+    message = forms.CharField(label="Your reply", widget=forms.Textarea(attrs={"rows": 4, "placeholder": "Write your reply..."}), max_length=4000)
+
+    def clean_message(self):
+        m = self.cleaned_data["message"].strip()
+        if not m:
+            raise forms.ValidationError("Write a reply first.")
+        return m

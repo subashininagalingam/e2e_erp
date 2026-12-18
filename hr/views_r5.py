@@ -164,7 +164,7 @@ def team_status(request):
     for u in users:
         a = avail[u.pk]
         counts[a["code"]] = counts.get(a["code"], 0) + 1
-        if q and q not in f"{u} {u.username} {u.employee_code}".lower():
+        if q and q not in f"{u} {u.username} {u.employee_code} {u.email} {u.phone}".lower():
             continue
         if want and a["code"] != want:
             continue

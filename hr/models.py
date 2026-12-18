@@ -363,3 +363,53 @@ class Presence(models.Model):
     note = models.CharField(max_length=100, blank=True)
     updated_at = models.DateTimeField(default=timezone.now)
     last_seen = models.DateTimeField(null=True, blank=True)
+
+
+class ProductivityReport(models.Model):
+    """The end-of-day "Daily productivity sheet" every non-sales, non-marketing staff member e-mails to their reporting person."""
+
+    user = models.ForeignKey(USER, on_delete=models.CASCADE, related_name="productivity_reports")
+    date = models.DateField(default=today, db_index=True)
+    tasks_planned = models.TextField("Tasks planned", help_text="One task per line.")
+    tasks_completed = models.TextField("Tasks completed", help_text="One task per line.")
+    blockers = models.TextField("Blockers", blank=True, default="None", help_text="One per line. Leave 'None' if there are no blockers.")
+    hours_worked = models.DecimalField("Hours worked", max_digits=4, decimal_places=1, default=Decimal("8.0"))
+    tomorrow_plan = models.TextField("Tomorrow's plan", help_text="One task per line.")
+    created_at = models.DateTimeField(default=timezone.now)
+    to_ids = models.JSONField(default=list, blank=True)  # who the sheet was e-mailed To (must reply) ...
+    cc_ids = models.JSONField(default=list, blank=True)  # ... and who was copied (may reply)
+    message_id = models.CharField(max_length=200, blank=True)  # Message-ID of the e-mail, so replies thread under it in a mail client
+
+    class Meta:
+        ordering = ["-date", "user"]
+        constraints = [models.UniqueConstraint(fields=["user", "date"], name="uniq_productivity_report")]
+
+    def __str__(self):
+        return f"{self.user} {self.date}"
+
+    def ensure_recipients(self):
+        """Sheets filed before the To / CC lists were stored get them worked out now (same rule as when mailing) and saved."""
+        if not self.to_ids and not self.cc_ids:
+            from .productivity import recipients
+
+            to, cc = recipients(self.user)
+            if to or cc:
+                self.to_ids, self.cc_ids = [u.pk for u in to], [u.pk for u in cc]
+                self.save(update_fields=["to_ids", "cc_ids"])
+        return self
+
+    def awaiting_reply(self):
+        """True while none of the To people has replied yet (their reply is compulsory)."""
+        return bool(self.to_ids) and not self.replies.filter(user_id__in=self.to_ids).exists()
+
+
+class ProductivityReply(models.Model):
+    """A reply to a daily sheet. It is also e-mailed (threaded under the original sheet)."""
+
+    report = models.ForeignKey(ProductivityReport, on_delete=models.CASCADE, related_name="replies")
+    user = models.ForeignKey(USER, on_delete=models.CASCADE, related_name="productivity_replies")
+    message = models.TextField()
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["created_at", "id"]

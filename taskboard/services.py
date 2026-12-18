@@ -49,7 +49,7 @@ def _mail(to, task, subject, heading, line):
     if to:
         notify(to, subject, line, url=f"/tasks/{task.pk}/", kind="TASK")
     if to and to.email:
-        queue_email(to=to.email, subject=subject, heading=heading, lines=[line], rows=[("Task", task.title), ("Due", f"{task.due_date:%d %b %Y}" if task.due_date else "-"), ("Priority", task.get_priority_display())],
+        queue_email(to=to.email, subject=subject, heading=heading, lines=[line], rows=[("Task", task.title), ("Due", (f"{task.due_date:%d %b %Y}" + (f", {task.due_time:%I:%M %p}" if task.due_time else "")) if task.due_date else "-"), ("Priority", task.get_priority_display())],
                     action_url=site_url(f"/tasks/{task.pk}/"), action_label="Open task", email_type="TASK", related_type="Task", related_id=task.pk, related_label=task.title[:100])
 
 
@@ -82,18 +82,18 @@ def add_attachments(task_id, user, files, voice, note=""):
 
 
 @transaction.atomic
-def extend_due(task_id, user, new_date, note=""):
+def extend_due(task_id, user, new_date, note="", due_time=None):
     task = Task.objects.select_for_update().select_related("assigned_by", "assigned_to").get(pk=task_id)
     if user.pk != task.assigned_by_id and user.role not in (R.FOUNDER, R.MANAGER):
         raise TaskError("Only the person who allocated the task can change its due date.")
     if not task.is_open:
         raise TaskError("This task is closed.")
     old = task.due_date
-    task.due_date, task.overdue_level, task.last_overdue_notice = new_date, 0, None
+    task.due_date, task.due_time, task.overdue_level, task.last_overdue_notice = new_date, due_time, 0, None
     task.save()
-    TaskUpdate.objects.create(task=task, user=user, kind="DUE_CHANGED", status=task.status, progress=task.progress, note=f"Due date {old or '-'} → {new_date}. {note}".strip())
+    TaskUpdate.objects.create(task=task, user=user, kind="DUE_CHANGED", status=task.status, progress=task.progress, note=f"Due date {old or '-'} → {new_date}{f' {due_time:%I:%M %p}' if due_time else ''}. {note}".strip())
     log_audit("TASK_DUE_CHANGED", actor=user, obj=task, previous={"due": str(old)}, new={"due": str(new_date)}, comment=note)
-    transaction.on_commit(lambda: _mail(task.assigned_to, task, f"Due date changed: {task.title}", "Task due date changed", f"{user} moved the due date to {new_date:%d %b %Y}."))
+    transaction.on_commit(lambda: _mail(task.assigned_to, task, f"Due date changed: {task.title}", "Task due date changed", f"{user} moved the due date to {new_date:%d %b %Y}{f', {due_time:%I:%M %p}' if due_time else ''}."))
     return task
 
 

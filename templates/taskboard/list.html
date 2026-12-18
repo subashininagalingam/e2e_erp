@@ -25,7 +25,7 @@
       <td><a href="{% url 'taskboard:detail' t.pk %}">{{ t.title }}</a></td>
       <td>{% if show_person == 'by' %}{{ t.assigned_by }}{% else %}{{ t.assigned_to }}{% endif %}</td>
       <td>{{ t.get_priority_display }}</td>
-      <td>{% if t.due_date %}{{ t.due_date|date:"d M Y" }}{% if t.is_overdue %} <span class="badge bg-danger">overdue</span>{% endif %}{% else %}-{% endif %}</td>
+      <td>{% if t.due_date %}{{ t.due_date|date:"d M Y" }}{% if t.due_time %}, {{ t.due_time|time:"h:i A" }}{% endif %}{% if t.is_overdue %} <span class="badge bg-danger">overdue</span>{% endif %}{% else %}-{% endif %}</td>
       <td><span class="badge bg-{% if t.status == 'DONE' %}success{% elif t.status == 'BLOCKED' %}danger{% elif t.status == 'SUBMITTED' %}warning text-dark{% elif t.status == 'IN_PROGRESS' %}info text-dark{% else %}secondary{% endif %}">{{ t.get_status_display }}</span></td>
       <td><div class="task-progress {% if t.is_overdue %}overdue{% endif %}"><span style="width:{{ t.progress }}%"></span></div><div class="small text-muted">{{ t.progress }}%</div></td>
     </tr>{% endfor %}</tbody>

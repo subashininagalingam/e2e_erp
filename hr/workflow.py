@@ -74,11 +74,14 @@ def _is_unlocked(step):
     return step.status == RequestStep.WAITING and not step.request.steps.filter(order__lt=step.order, status=RequestStep.WAITING).exists()
 
 
-def actionable_steps(user):
-    """Steps this user may decide right now (earlier stages complete, request still pending)."""
+def actionable_steps(user, strict=False):
+    """Steps this user may decide right now (earlier stages complete, request still pending).
+
+    The Founder may decide any waiting step (override) - that is what the request page uses. The "Waiting for me" lists and counters pass strict=True, so the Founder
+    sees only the requests that have really reached the Founder stage (reporting person, HR and Manager already done)."""
     from django.db.models import Q
 
-    if user.role == R.FOUNDER:
+    if user.role == R.FOUNDER and not strict:
         qs = (RequestStep.objects.filter(status=RequestStep.WAITING, request__status=Request.PENDING).exclude(request__user=user)
               .select_related("request", "request__user", "request__user__reports_to").prefetch_related("request__steps").order_by("request__created_at"))
         return list(qs)

@@ -119,3 +119,7 @@ MEETING_VIEWERS_ALL = (FOUNDER, MANAGER, HR)  # see every meeting in the organis
 RECORDING_UPLOADERS = (BDE_HEAD, BDE, INTERN, EMPLOYEE)  # call-recording uploaders (the BDE line)
 RECORDING_MONITORS = (FOUNDER, MANAGER, BDE_HEAD)  # listen / download (BDE Lead: own team only)
 RECORDING_ADMINS = (FOUNDER, MANAGER)  # retention settings, archives, deletion log
+
+# Everyone else files the "Daily productivity sheet" (the sales and marketing teams have their own report pages).
+PRODUCTIVITY_REPORTERS = tuple(c for c in STAFF if c not in SALES_REPORTERS and c not in MARKETING_ROLES)
+PRODUCTIVITY_VIEWERS = PRODUCTIVITY_REPORTERS + (FOUNDER, MANAGER)

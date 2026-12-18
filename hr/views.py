@@ -154,7 +154,7 @@ def geo_ping(request):
         strikes = int(request.POST.get("strikes", "1"))
     except ValueError:
         strikes = 1
-    result = services.geo_ping(request.user, _geo(request), strikes)
+    result = services.geo_ping(request.user, _geo(request), strikes, mobile=request.POST.get("mobile") == "1")
     if result == "OUT":
         log_audit("CHECK_OUT_AUTO_GEOFENCE", request=request, comment="Left the office radius")
     return JsonResponse({"result": result})
@@ -201,12 +201,15 @@ def request_new(request, kind):
         req = form.save()
         workflow.submit(req, request.user)
         messages.success(request, "Request submitted." if req.status == Request.PENDING else "Request recorded and approved (no approver above you).")
+        if getattr(form, "over_limit_note", ""):
+            messages.warning(request, form.over_limit_note)
         return redirect("hr:request_detail", pk=req.pk)
     name = dict(Request.KINDS)[kind]
     return form_page(request, form, title=f"New {name.lower()} request", submit="Submit request", breadcrumbs=[("My requests", "/hr/requests/")], cancel_url="/hr/requests/",
+                     extra={"lop_warning": form.lop_warning()},
                      help_text=("HR decides this one. When approved, the times you enter become your attendance for that day." if kind == Request.REGULARIZE
                                 else "Work from home needs approval from ALL of: your reporting person, then HR and the Manager, and finally the Founder." if kind == Request.WFH
-                                else "It goes to your reporting person first, then HR and the Manager, and finally the Founder."))
+                                else (form.permission_note() + " " if kind == Request.PERMISSION else "") + "It goes to your reporting person first, then HR and the Manager, and finally the Founder."))
 
 
 @staff_only
@@ -275,7 +278,7 @@ def approvals(request):
         return render_table(request, title="Approvals", subtitle="Every request you have approved or rejected, with the full approval trail.",
                             columns=["Employee", "Type", "Details", "My stage", "My decision", "Decided on", "My comment", "Approval trail", "Request status", ""],
                             qs=qs, row=hrow, empty="You have not decided any request yet.", extra={"tabs": _tabs(request, True)})
-    steps = workflow.actionable_steps(request.user)
+    steps = workflow.actionable_steps(request.user, strict=True)
 
     def row(s):
         r = s.request

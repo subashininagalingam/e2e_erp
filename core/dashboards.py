@@ -89,7 +89,7 @@ def founder_context(request):
         bde_adm.append(new_adm.filter(bde=u).count() if not bde else (new_adm.count() if u == bde else 0))
         bde_coll.append(f(metrics.collections(s, e, bde=u, course=course)))
     cat = {}
-    for row in Expense.objects.filter(payment_status="PAID", paid_on__gte=s, paid_on__lte=e).values("category__name").annotate(t=Sum("amount")):
+    for row in Expense.objects.filter(payment_status="PAID", business=Expense.TRAINING, paid_on__gte=s, paid_on__lte=e).values("category__name").annotate(t=Sum("amount")):
         cat[row["category__name"]] = f(row["t"])
     paid_emi, out_emi = metrics.emi_paid_vs_outstanding()
     targets_now = Target.objects.filter(metric=Target.REVENUE, scope=Target.ORG, period_start__lte=t, period_end__gte=t)
@@ -130,13 +130,17 @@ def _bde_table(users, s, e):
 def manager_context(request):
     s, e = month_bounds(today())
     pending = Admission.objects.filter(status=Admission.MANAGER_REVIEW).select_related("student", "bde").order_by("submitted_at")
+    income = metrics.collections(s, e)
     cards = [
+        _card("Verified income", rs(income), "cash-coin", "success", "Net of reversals/refunds, this month"),
+        _card("Paid expenses", rs(metrics.paid_expenses(s, e)), "receipt", "danger", "IT Training expenses actually paid"),
+        _card("Net cash movement", rs(metrics.net_cash_movement(s, e)), "arrow-left-right", "primary", "Inflow - outflow. Not accounting profit"),
+        _card("Outstanding receivables", rs(metrics.outstanding_receivables()), "hourglass-split", "warning", "Approved fees not yet verified as received"),
         _card("Pending my review", pending.count(), "inbox", "warning"),
         _card("Awaiting Founder", Admission.objects.filter(status=Admission.FOUNDER_PENDING).count(), "patch-check", "info"),
         _card("Approved this month", Admission.objects.filter(status=Admission.APPROVED, approved_at__date__gte=s, approved_at__date__lte=e).count(), "check-circle", "success"),
         _card("Overdue EMI amount", rs(metrics.overdue_emi_amount()), "exclamation-triangle", "danger", "Monitor collection follow-ups"),
         _card("Expenses to review", Expense.objects.filter(status=Expense.SUBMITTED).count(), "receipt", "warning"),
-        _card("Collected this month", rs(metrics.collections(s, e)), "cash-coin", "success", "Verified, net"),
     ]
     targets = [target_services.progress(t) for t in target_services.visible_targets(request.user).exclude(metric=Target.CLIENT_REVENUE).filter(period_start__lte=today(), period_end__gte=today())]
     return {"template": "core/dashboard_manager.html", "cards": cards, "pending": pending[:10],

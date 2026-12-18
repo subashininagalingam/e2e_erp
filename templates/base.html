@@ -31,6 +31,7 @@
 <aside class="sidebar" id="sidebar" aria-label="Main navigation">
   <button type="button" class="drawer-close d-lg-none" id="drawerClose" aria-label="Close menu"><i class="bi bi-x-lg"></i></button>
   <div class="brand"><b><span style="color:#D02828">Errors</span><span class="brand-two" style="color:#F0C030">2</span><span style="color:#289830">Experts</span></b><small>IT Training &amp; IT Services · ERP</small></div>
+  {% if show_nav_filter %}<div class="nav-filter"><i class="bi bi-search"></i><input type="search" id="navFilter" placeholder="Search menu..." autocomplete="off" aria-label="Search menu"><button type="button" id="navFilterClear" class="d-none" aria-label="Clear"><i class="bi bi-x-lg"></i></button></div>{% endif %}
   <nav>
     {% for section, items in nav_sections.items %}
       <div class="nav-section">{{ section }}</div>
@@ -38,8 +39,34 @@
         <a class="nav-link-e2e {% if it.active %}active{% endif %}" href="{{ it.url }}"><i class="bi bi-{{ it.icon }}"></i><span>{{ it.label }}</span></a>
       {% endfor %}
     {% endfor %}
+    {% if show_nav_filter %}<div class="nav-empty d-none" id="navEmpty">No menu item matches.</div>{% endif %}
   </nav>
 </aside>
+{% if show_nav_filter %}<script>
+(function(){var box=document.getElementById("navFilter");if(!box)return;var nav=document.querySelector("#sidebar nav"),clear=document.getElementById("navFilterClear"),empty=document.getElementById("navEmpty");
+ var groups=[],cur=null;
+ Array.prototype.forEach.call(nav.children,function(el){
+   if(el.classList.contains("nav-section")){cur={head:el,links:[]};groups.push(cur);}
+   else if(el.classList.contains("nav-link-e2e")&&cur){cur.links.push(el);}
+ });
+ function run(){
+   var q=box.value.trim().toLowerCase(),shown=0;
+   clear.classList.toggle("d-none",!q);
+   groups.forEach(function(g){
+     var headHit=q&&g.head.textContent.toLowerCase().indexOf(q)>-1,any=false;
+     g.links.forEach(function(a){var hit=!q||headHit||a.textContent.toLowerCase().indexOf(q)>-1;a.classList.toggle("d-none",!hit);if(hit){any=true;shown++;}});
+     g.head.classList.toggle("d-none",!any);
+   });
+   empty.classList.toggle("d-none",!!shown||!q);
+ }
+ box.addEventListener("input",run);
+ box.addEventListener("keydown",function(e){
+   if(e.key==="Escape"){box.value="";run();}
+   if(e.key==="Enter"){var first=nav.querySelector("a.nav-link-e2e:not(.d-none)");if(first&&box.value.trim()){e.preventDefault();window.location=first.href;}}
+ });
+ clear.addEventListener("click",function(){box.value="";run();box.focus();});
+})();
+</script>{% endif %}
 <script>
 (function(){var sb=document.querySelector("#sidebar nav");if(!sb)return;var K="e2e.sidebar.scroll";
  try{var v=sessionStorage.getItem(K);if(v!==null)sb.scrollTop=parseInt(v,10)||0;}catch(e){}

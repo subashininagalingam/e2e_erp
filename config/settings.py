@@ -201,7 +201,9 @@ CELERY_BEAT_SCHEDULE = {
     "recordings-monthly-archive": {"task": "recordings.tasks.monthly_archive_task", "schedule": crontab(day_of_month=1, hour=2, minute=30)},
     "recordings-retention": {"task": "recordings.tasks.retention_task", "schedule": crontab(hour=3, minute=30)},
     "retry-failed-emails": {"task": "core.tasks.retry_failed_emails", "schedule": crontab(minute="*/15")},
+    "internship-reminders": {"task": "accounts.tasks.internship_reminders_task", "schedule": crontab(hour=9, minute=15)},
 }
+
 
 # ---------------------------------------------------------------- Security
 SESSION_COOKIE_HTTPONLY = True

@@ -4,7 +4,7 @@ net pay      = earned gross + sales incentive (from targets that ended this mont
 earned gross = monthly gross x paid days / days in month
 paid days    = days in month - loss-of-pay days
 loss of pay  = absent days (no hours, short hours, unapproved absence) + approved leave beyond the paid-leave allowance of the financial year
-Week-offs, holidays, compensatory leave and permissions never reduce pay. Fixed deductions (PF, tax, other) are not pro-rated.
+Week-offs, holidays and compensatory leave never reduce pay; permission hours within the monthly limit do not either, but approved permission hours ABOVE the monthly limit count as loss of pay (hours / full-day hours). Fixed deductions (PF, tax, other) are not pro-rated.
 """
 import calendar
 from datetime import timedelta
@@ -37,7 +37,15 @@ def compute(user, year, month, cfg=None):
     paid_leave = min(leave_this, allowance_left)
     unpaid_leave = leave_this - paid_leave
     absent = Decimal(summ.get("absent", 0))
-    lop = min(absent + unpaid_leave, Decimal(dim))
+    perm_lop = Decimal("0")
+    if cfg.monthly_permission_hours:
+        from django.db.models import Sum
+
+        hrs = Request.objects.filter(user=user, kind=Request.PERMISSION, status=Request.APPROVED, from_date__gte=start, from_date__lte=end).aggregate(t=Sum("hours"))["t"] or Decimal("0")
+        extra = max(hrs - cfg.monthly_permission_hours, Decimal("0"))
+        if extra and cfg.full_day_hours:
+            perm_lop = (extra / Decimal(cfg.full_day_hours)).quantize(Decimal("0.1"))
+    lop = min(absent + unpaid_leave + perm_lop, Decimal(dim))
     paid_days = Decimal(dim) - lop
     ratio = paid_days / Decimal(dim)
     basic, hra, allow = q2(sal.basic * ratio), q2(sal.hra * ratio), q2(sal.allowances * ratio)

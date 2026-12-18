@@ -10,8 +10,9 @@ from .uploads import MultipleFileField, VoiceNoteField
 class TaskForm(BootstrapFormMixin, forms.ModelForm):
     class Meta:
         model = Task
-        fields = ["title", "description", "assigned_to", "priority", "due_date"]
-        widgets = {"description": forms.Textarea(attrs={"rows": 4, "class": "js-ckeditor"}), "due_date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")}
+        fields = ["title", "description", "assigned_to", "priority", "due_date", "due_time"]
+        widgets = {"description": forms.Textarea(attrs={"rows": 4, "class": "js-ckeditor"}), "due_date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+                   "due_time": forms.TimeInput(attrs={"type": "time"}, format="%H:%M")}
 
     voice_note = VoiceNoteField(required=False, label="Voice note", widget=forms.ClearableFileInput(attrs={"accept": "audio/*"}))
     attachments = MultipleFileField(required=False, label="Images & documents")
@@ -20,6 +21,13 @@ class TaskForm(BootstrapFormMixin, forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.fields["assigned_to"].queryset = assignable_users(assigner)
         self.fields["assigned_to"].label = "Allocate to"
+        self.fields["due_time"].label = "Due time"
+
+    def clean(self):
+        d = super().clean()
+        if d.get("due_time") and not d.get("due_date"):
+            self.add_error("due_date", "Choose the due date as well as the due time.")
+        return d
 
     def clean_description(self):
         return clean_rich_text(self.cleaned_data.get("description", ""))
@@ -52,4 +60,5 @@ class ReviewForm(BootstrapFormMixin, forms.Form):
 
 class ExtendDueForm(BootstrapFormMixin, forms.Form):
     due_date = forms.DateField(label="New due date", widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"))
+    due_time = forms.TimeField(required=False, label="Due time", widget=forms.TimeInput(attrs={"type": "time"}, format="%H:%M"))
     note = forms.CharField(required=False, label="Reason", widget=forms.Textarea(attrs={"rows": 2}))

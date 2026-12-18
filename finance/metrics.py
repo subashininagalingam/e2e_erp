@@ -21,7 +21,8 @@ def _sum(qs):
 
 
 def entries(start=None, end=None):
-    qs = LedgerEntry.objects.all()
+    """Ledger rows of the IT Training business. Expenses booked to IT Services are kept out (they reduce the services figures instead)."""
+    qs = LedgerEntry.objects.exclude(expense__business=Expense.SERVICES)
     if start:
         qs = qs.filter(txn_date__gte=start)
     if end:
@@ -41,6 +42,16 @@ def emi_collections(start=None, end=None):
 def paid_expenses(start=None, end=None):
     """Expenses actually paid (approved-but-unpaid expenses are NOT cash outflow)."""
     return _sum(entries(start, end).filter(direction="OUT", entry_type="EXPENSE"))
+
+
+def services_expenses(start=None, end=None):
+    """Paid expenses booked to the IT Services business."""
+    qs = LedgerEntry.objects.filter(direction="OUT", entry_type="EXPENSE", expense__business=Expense.SERVICES)
+    if start:
+        qs = qs.filter(txn_date__gte=start)
+    if end:
+        qs = qs.filter(txn_date__lte=end)
+    return _sum(qs)
 
 
 def refunds_paid(start=None, end=None):

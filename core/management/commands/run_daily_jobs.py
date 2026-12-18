@@ -34,6 +34,9 @@ class Command(BaseCommand):
 
         n1, n2 = send_overdue_notices()
         self.stdout.write(f"Overdue task emails: {n1} reminders, {n2} escalations")
+        from accounts.internships import send_internship_reminders
+
+        self.stdout.write(f"Internship-ending reminders: {send_internship_reminders()}")
         from marketing.jobs import run_daily as marketing_daily
 
         self.stdout.write(f"Marketing reminders created: {marketing_daily()}")

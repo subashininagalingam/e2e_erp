@@ -123,30 +123,41 @@
   tick(); setInterval(tick, 1000);
 })();
 
-/* ---- Voice-note recorder (MediaRecorder -> fills the voice_note file input). Needs HTTPS or localhost. ---- */
+/* ---- Voice-note recorder (MediaRecorder -> fills the voice_note file input). Pause / resume keeps one single recording. Needs HTTPS or localhost. ---- */
 (function () {
   document.querySelectorAll("[data-voice-recorder]").forEach(function (box) {
-    var start = box.querySelector("[data-rec-start]"), stop = box.querySelector("[data-rec-stop]"), discard = box.querySelector("[data-rec-discard]"),
+    var start = box.querySelector("[data-rec-start]"), stop = box.querySelector("[data-rec-stop]"), discard = box.querySelector("[data-rec-discard]"), pause = box.querySelector("[data-rec-pause]"),
+        pauseLabel = box.querySelector("[data-rec-pause-label]"), live = box.querySelector("[data-rec-live]"), state = box.querySelector("[data-rec-state]"),
         preview = box.querySelector("[data-rec-preview]"), timer = box.querySelector("[data-rec-timer]"), hint = box.querySelector("[data-rec-hint]"),
-        input = box.querySelector("input[type=file]"), rec = null, chunks = [], t0 = 0, iv = null, stream = null;
+        input = box.querySelector("input[type=file]"), rec = null, chunks = [], iv = null, stream = null, elapsed = 0, since = 0, MAX = 300;
     if (!navigator.mediaDevices || !window.MediaRecorder || !window.isSecureContext) { start.disabled = true; hint.textContent = "Recording is not available here (needs HTTPS/localhost and a modern browser). Choose an audio file below instead."; return; }
+    function secs() { return Math.floor((elapsed + (since ? Date.now() - since : 0)) / 1000); }  // time spoken so far - paused time is not counted
+    function show() { var s2 = secs(); timer.textContent = Math.floor(s2 / 60) + ":" + (s2 % 60 < 10 ? "0" : "") + (s2 % 60); return s2; }
+    function reset() { elapsed = 0; since = 0; clearInterval(iv); timer.textContent = "0:00"; }
     start.addEventListener("click", function () {
       navigator.mediaDevices.getUserMedia({ audio: true }).then(function (s) {
-        stream = s; chunks = []; rec = new MediaRecorder(s);
+        stream = s; chunks = []; rec = new MediaRecorder(s); reset();
         rec.ondataavailable = function (e) { if (e.data.size) chunks.push(e.data); };
         rec.onstop = function () {
           clearInterval(iv); stream.getTracks().forEach(function (t) { t.stop(); });
           var type = rec.mimeType || "audio/webm", ext = type.indexOf("mp4") > -1 ? "m4a" : type.indexOf("ogg") > -1 ? "ogg" : "webm";
           var file = new File(chunks, "voice-note." + ext, { type: type }), dt = new DataTransfer(); dt.items.add(file); input.files = dt.files;
-          preview.src = URL.createObjectURL(file); preview.classList.remove("d-none"); discard.classList.remove("d-none"); stop.classList.add("d-none"); start.classList.remove("d-none");
-          hint.textContent = "Voice note ready - it is sent when you save.";
+          preview.src = URL.createObjectURL(file); preview.classList.remove("d-none"); discard.classList.remove("d-none");
+          stop.classList.add("d-none"); pause.classList.add("d-none"); live.classList.add("d-none"); start.classList.remove("d-none");
+          show(); hint.textContent = "Voice note ready (" + timer.textContent + ") - it is sent when you save.";
         };
-        rec.start(); t0 = Date.now(); start.classList.add("d-none"); stop.classList.remove("d-none"); preview.classList.add("d-none"); hint.textContent = "Recording... (max 5 min)";
-        iv = setInterval(function () { var s2 = Math.floor((Date.now() - t0) / 1000); timer.textContent = Math.floor(s2 / 60) + ":" + (s2 % 60 < 10 ? "0" : "") + (s2 % 60); if (s2 >= 300) rec.stop(); }, 500);
+        rec.start(); since = Date.now(); start.classList.add("d-none"); stop.classList.remove("d-none"); pause.classList.remove("d-none"); live.classList.remove("d-none"); preview.classList.add("d-none");
+        pauseLabel.textContent = "Pause"; state.textContent = "Recording"; hint.textContent = "Recording... (max 5 min of speaking). Use Pause if you need a break.";
+        iv = setInterval(function () { if (show() >= MAX && rec.state !== "inactive") { elapsed = MAX * 1000; since = 0; rec.stop(); } }, 400);
       }).catch(function () { hint.textContent = "Microphone permission was denied. Choose an audio file below instead."; });
     });
-    stop.addEventListener("click", function () { if (rec && rec.state !== "inactive") rec.stop(); });
-    discard.addEventListener("click", function () { input.value = ""; preview.classList.add("d-none"); preview.removeAttribute("src"); discard.classList.add("d-none"); hint.textContent = "Discarded."; });
+    pause.addEventListener("click", function () {
+      if (!rec) return;
+      if (rec.state === "recording") { rec.pause(); elapsed += Date.now() - since; since = 0; pauseLabel.textContent = "Resume"; state.textContent = "Paused"; live.classList.replace("bg-danger", "bg-secondary"); hint.textContent = "Paused - tap Resume to continue the same voice note."; show(); }
+      else if (rec.state === "paused") { rec.resume(); since = Date.now(); pauseLabel.textContent = "Pause"; state.textContent = "Recording"; live.classList.replace("bg-secondary", "bg-danger"); hint.textContent = "Recording..."; }
+    });
+    stop.addEventListener("click", function () { if (rec && rec.state !== "inactive") { if (since) { elapsed += Date.now() - since; since = 0; } rec.stop(); } });
+    discard.addEventListener("click", function () { input.value = ""; preview.classList.add("d-none"); preview.removeAttribute("src"); discard.classList.add("d-none"); reset(); hint.textContent = "Discarded."; });
   });
 })();
 
@@ -506,4 +517,22 @@
   }
   sel.addEventListener("change", load);
   load();
+})();
+
+/* New user form: the internship start / end dates only show (and are required) when "Intern" is chosen. */
+(function () {
+  var sel = document.getElementById("id_staff_type");
+  var fields = document.querySelectorAll("[data-intern-only]");
+  if (!sel || !fields.length) return;
+  function sync() {
+    var on = sel.value === "INTERN";
+    fields.forEach(function (el) {
+      var col = el.closest("[class*='col-']") || el.parentElement;
+      col.style.display = on ? "" : "none";
+      el.required = on;
+      if (!on) el.value = "";
+    });
+  }
+  sel.addEventListener("change", sync);
+  sync();
 })();

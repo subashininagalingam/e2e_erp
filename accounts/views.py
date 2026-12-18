@@ -247,14 +247,76 @@ def team_form(request, pk=None):
 # ---------------------------------------------------------------- profile
 @login_required
 def profile(request):
-    form = ProfileForm(request.POST or None, instance=request.user)
+    """My profile: every detail the ERP holds about me, plus the (unchanged) editable fields."""
+    user = request.user
+    form = ProfileForm(request.POST or None, instance=user)
     if request.method == "POST" and form.is_valid():
         form.save()
-        log_audit("PROFILE_UPDATED", request=request, obj=request.user)
+        log_audit("PROFILE_UPDATED", request=request, obj=user)
         messages.success(request, "Profile updated.")
         return redirect("accounts:profile")
-    return form_page(request, form, title="Profile settings", help_text=f"Role: {request.user.get_role_display()} (only the Founder can change roles).",
-                     template="accounts/profile.html")
+    from core.utils import month_bounds, today
+
+    stats = {"active_tasks": 0, "done_tasks": 0, "team_size": 0}
+    try:
+        from hr import scope
+        from taskboard.models import Task
+
+        mine = Task.objects.filter(assigned_to=user)
+        stats["active_tasks"] = mine.filter(status__in=Task.WORKING).count()
+        stats["done_tasks"] = mine.filter(status=Task.DONE).count()
+        stats["team_size"] = len(scope.subordinate_ids(user))
+    except Exception:  # the profile must open even if one of the figures cannot be worked out
+        pass
+    joined = user.joining_date
+    tenure = ""
+    if joined and joined <= today():
+        months = (today().year - joined.year) * 12 + today().month - joined.month - (1 if today().day < joined.day else 0)
+        tenure = f"{months // 12} yr {months % 12} mo" if months >= 12 else f"{max(months, 0)} mo"
+    extra = [dict(R.CHOICES).get(r, r) for r in user.extra_role_list]
+    perm = None
+    try:
+        from django.db.models import Sum
+
+        from hr.models import HRSettings, Request
+
+        ms, me = month_bounds(today())
+        used = Request.objects.filter(user=user, kind=Request.PERMISSION, status__in=(Request.PENDING, Request.APPROVED), from_date__gte=ms, from_date__lte=me).aggregate(t=Sum("hours"))["t"] or 0
+        limit = HRSettings.load().monthly_permission_hours
+        perm = f"{used:g} h of {limit:g} h" if limit else f"{used:g} h (no limit set)"
+    except Exception:
+        pass
+    return render(request, "accounts/profile.html", {"permission_used": perm, "form": form, "title": "My profile", "stats": stats, "tenure": tenure, "extra_roles": extra, "editing": bool(form.errors),
+                                                     "initials": ((user.first_name[:1] + user.last_name[:1]) or user.username[:2]).upper(),
+                                                     "direct_reports": user.direct_reports.filter(is_active=True).count()})
+
+
+@login_required
+@require_POST
+def profile_photo(request):
+    """Camera button on the profile: upload / replace my picture (PNG or JPEG)."""
+    from django.core.exceptions import ValidationError
+
+    from core.documents import save_document, validate_upload
+    from core.models import UploadedDocument
+
+    f = request.FILES.get("photo")
+    if not f:
+        messages.error(request, "Choose a picture first.")
+        return redirect("accounts:profile")
+    try:
+        mime, _ = validate_upload(f)
+        if not mime.startswith("image/"):
+            raise ValidationError("Please choose a PNG or JPEG picture.")
+        doc = save_document(f, UploadedDocument.PROFILE_PHOTO, request.user)
+    except ValidationError as exc:
+        messages.error(request, " ".join(exc.messages))
+        return redirect("accounts:profile")
+    request.user.photo = doc
+    request.user.save(update_fields=["photo"])
+    log_audit("PROFILE_PHOTO_CHANGED", request=request, obj=request.user)
+    messages.success(request, "Profile picture updated.")
+    return redirect("accounts:profile")
 
 
 class ChangePasswordView(PasswordChangeView):

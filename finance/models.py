@@ -135,7 +135,11 @@ class Expense(models.Model):
     SUBMITTED, MANAGER_APPROVED, APPROVED, REJECTED = "SUBMITTED", "MANAGER_APPROVED", "APPROVED", "REJECTED"
     STATUSES = [(SUBMITTED, "Submitted - manager review"), (MANAGER_APPROVED, "Manager approved - founder review"), (APPROVED, "Approved"), (REJECTED, "Rejected")]
     UNPAID, PAID = "UNPAID", "PAID"
+    TRAINING, SERVICES = "TRAINING", "SERVICES"
+    BUSINESSES = [(TRAINING, "IT Training"), (SERVICES, "IT Services")]
 
+    business = models.CharField("Expense for", max_length=10, choices=BUSINESSES, default=TRAINING, db_index=True,
+                                help_text="The amount is deducted from this business's figures (IT Training or IT Services).")
     expense_id = models.CharField(max_length=20, unique=True, blank=True)
     expense_date = models.DateField(default=today, db_index=True)
     category = models.ForeignKey(ExpenseCategory, on_delete=models.PROTECT, related_name="expenses")

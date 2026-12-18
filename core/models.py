@@ -191,8 +191,9 @@ class UploadedDocument(models.Model):
     PAYMENT_PROOF = "PAYMENT_PROOF"
     EXPENSE_RECEIPT = "EXPENSE_RECEIPT"
     REFUND_EVIDENCE = "REFUND_EVIDENCE"
+    PROFILE_PHOTO = "PROFILE_PHOTO"
     OTHER = "OTHER"
-    KINDS = [(PAYMENT_PROOF, "Payment proof"), (EXPENSE_RECEIPT, "Expense receipt"), (REFUND_EVIDENCE, "Refund evidence"), (OTHER, "Other")]
+    KINDS = [(PAYMENT_PROOF, "Payment proof"), (EXPENSE_RECEIPT, "Expense receipt"), (REFUND_EVIDENCE, "Refund evidence"), (PROFILE_PHOTO, "Profile photo"), (OTHER, "Other")]
 
     file = models.FileField(storage=private_storage, upload_to=document_upload_to, max_length=255)
     original_name = models.CharField(max_length=200)
@@ -218,6 +219,8 @@ class EmailLog(models.Model):
     ]
 
     recipient = models.EmailField()
+    cc = models.TextField(blank=True, default="", help_text="Comma separated addresses copied on the mail.")
+    headers = models.JSONField(default=dict, blank=True)  # extra mail headers: Message-ID / In-Reply-To / References / Reply-To (threading)
     email_type = models.CharField(max_length=40, db_index=True)
     related_type = models.CharField(max_length=30, blank=True)
     related_id = models.CharField(max_length=30, blank=True)

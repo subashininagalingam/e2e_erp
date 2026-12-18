@@ -748,3 +748,192 @@ class StaffCodesTeamHeadAndNav(ERPTestCase):
                                  "date_of_birth": "1998-01-01", "reports_to": self.manager.pk}, creator=self.founder)
         self.assertTrue(f.is_valid(), f.errors)
         self.assertRegex(f.save().employee_code, r"^E2E-I\d\d$")
+
+
+class DailyProductivitySheet(ERPTestCase):
+    def setUp(self):
+        super().setUp()
+        from accounts.models import User
+
+        self.lead = User.objects.create_user("tlead", password=PASSWORD, email="tlead@x.com", role="TECH_LEAD", is_active=True)
+        self.dev = User.objects.create_user("dev1", password=PASSWORD, email="dev1@x.com", role="DEVELOPER", first_name="Dev", last_name="One",
+                                            designation="Software Developer", is_active=True)
+        self.tl2 = User.objects.create_user("tl2", password=PASSWORD, email="tl2@x.com", role="TECH_TEAM_LEAD", is_active=True, reports_to=self.lead)
+        self.dev.reports_to = self.tl2
+        self.dev.save()
+        self.hr = User.objects.create_user("hrx", password=PASSWORD, email="h@x.com", role="HR", is_active=True)
+        for u, e in ((self.founder, "f@x.com"), (self.manager, "m@x.com"), (self.hr, "h@x.com")):
+            u.email = e
+            u.save()
+
+    def _post(self, user, **kw):
+        self.login(user)
+        data = {"date": __import__("core.utils", fromlist=["today"]).today().isoformat(), "tasks_planned": "Fix login\nWrite tests", "tasks_completed": "Fixed login", "blockers": "None",
+                "hours_worked": "8", "tomorrow_plan": "Continue testing"}
+        data.update(kw)
+        return self.client.post("/hr/daily/new/", data)
+
+    def test_recipients_for_employee_and_lead(self):
+        from hr.productivity import recipients
+
+        to, cc = recipients(self.dev)
+        self.assertEqual([u.pk for u in to], [self.tl2.pk])
+        self.assertEqual({u.pk for u in cc}, {self.founder.pk, self.manager.pk, self.hr.pk, self.lead.pk})  # department lead (Technical Lead) is copied
+        to, cc = recipients(self.tl2)  # a lead role: reports_to in To, only Founder / Manager / HR in CC
+        self.assertEqual([u.pk for u in to], [self.lead.pk])
+        self.assertEqual({u.pk for u in cc}, {self.founder.pk, self.manager.pk, self.hr.pk})
+        self.tl2.reports_to = self.founder
+        self.tl2.save()
+        to, cc = recipients(self.tl2)  # already in To: not repeated in CC
+        self.assertEqual([u.pk for u in to], [self.founder.pk])
+        self.assertNotIn(self.founder.pk, {u.pk for u in cc})
+
+    def test_submit_sends_sheet_mail(self):
+        from core.models import EmailLog
+
+        r = self._post(self.dev)
+        self.assertEqual(r.status_code, 302)
+        m = EmailLog.objects.get(email_type="DAILY_REPORT")
+        self.assertEqual(m.subject, "DAILY PRODUCTIVITY SHEET - Dev One")
+        self.assertEqual(m.recipient, "tl2@x.com")
+        self.assertIn("tlead@x.com", m.cc)
+        self.assertIn("h@x.com", m.cc)
+        for t in ("Tasks Planned:", "Tasks Completed:", "Blockers:", "Hours Worked: 8 Hours", "Tomorrow's Plan:", "Software Developer", "Fix login"):
+            self.assertIn(t, m.body_text)
+        self.assertIn("<li>Write tests</li>", m.body_html)
+
+    def test_one_report_per_day_and_visibility(self):
+        self._post(self.dev)
+        self.assertEqual(self._post(self.dev).status_code, 200)  # duplicate date refused
+        self.login(self.tl2)
+        self.assertContains(self.client.get("/hr/daily/"), "Fixed login")  # his team's report
+        self.login(self.bde1)
+        self.assertEqual(self.client.get("/hr/daily/new/").status_code, 403)  # sales / marketing have their own pages
+        self.login(self.hr)
+        self.assertContains(self.client.get("/hr/daily/?export=csv"), "Fixed login")
+
+    def test_reply_flow_and_real_mail(self):
+        from core.models import EmailLog
+        from hr.models import ProductivityReport
+
+        self._post(self.dev)
+        rep = ProductivityReport.objects.get()
+        self.assertEqual(rep.to_ids, [self.tl2.pk])
+        self.assertTrue(rep.awaiting_reply())
+        self.login(self.tl2)
+        self.assertContains(self.client.get("/hr/daily/"), "Reply needed")
+        self.assertContains(self.client.get(f"/hr/daily/{rep.pk}/"), "required")
+        self.assertEqual(self.client.post(f"/hr/daily/{rep.pk}/", {"message": "   "}).status_code, 200)  # empty reply refused
+        self.assertTrue(self.client.post(f"/hr/daily/{rep.pk}/", {"message": "Good work, finish the tests."}).status_code == 302)
+        rep.refresh_from_db()
+        self.assertFalse(rep.awaiting_reply())
+        m = EmailLog.objects.get(email_type="DAILY_REPORT_REPLY")
+        self.assertEqual(m.subject, "Re: DAILY PRODUCTIVITY SHEET - Dev One")
+        self.assertEqual(m.recipient, "dev1@x.com")
+        self.assertIn("f@x.com", m.cc)  # the thread is copied
+        self.assertNotIn("tl2@x.com", m.cc)  # not the replier
+        self.assertEqual(m.headers["In-Reply-To"], rep.message_id)
+        self.assertIn("> Tasks Planned:", m.body_text)
+        self.assertIn("Good work", m.body_text)
+        # a CC person may reply, a person outside the thread may not
+        self.login(self.hr)
+        self.assertEqual(self.client.post(f"/hr/daily/{rep.pk}/", {"message": "Noted."}).status_code, 302)
+        self.login(self.dev)
+        self.assertContains(self.client.get(f"/hr/daily/{rep.pk}/"), "Good work")
+
+    def test_old_sheet_without_saved_recipients_still_works(self):
+        from hr.models import ProductivityReport
+
+        self._post(self.dev)
+        rep = ProductivityReport.objects.get()
+        ProductivityReport.objects.filter(pk=rep.pk).update(to_ids=[], cc_ids=[])  # a sheet filed before the lists were stored
+        self.login(self.tl2)
+        self.assertContains(self.client.get("/hr/daily/"), "Reply needed")
+        page = self.client.get(f"/hr/daily/{rep.pk}/")
+        self.assertContains(page, "You are in To")
+        self.assertContains(page, "Send reply")
+        self.login(self.founder)  # in CC: the form works, replying is optional
+        page = self.client.get(f"/hr/daily/{rep.pk}/")
+        self.assertContains(page, "You are in CC")
+        self.assertEqual(self.client.post(f"/hr/daily/{rep.pk}/", {"message": "Seen."}).status_code, 302)
+
+    def test_founder_in_to_must_reply(self):
+        from hr.models import ProductivityReport
+
+        self.tl2.reports_to = self.founder
+        self.tl2.save()
+        self._post(self.tl2)
+        rep = ProductivityReport.objects.get()
+        self.assertEqual(rep.to_ids, [self.founder.pk])
+        self.login(self.founder)
+        self.assertContains(self.client.get(f"/hr/daily/{rep.pk}/"), "A reply is <b>required</b>")
+        self.client.post(f"/hr/daily/{rep.pk}/", {"message": "Approved."})
+        rep.refresh_from_db()
+        self.assertFalse(rep.awaiting_reply())
+
+
+class ProfilePermissionExpenseDashboard(ERPTestCase):
+    def test_profile_page_shows_details_and_still_edits(self):
+        self.login(self.bde1)
+        page = self.client.get("/accounts/profile/")
+        self.assertEqual(page.status_code, 200)
+        for t in ("Employee ID", "Reporting person", "Work mode", "Tasks completed", "Active tasks", "Team size", "Edit profile"):
+            self.assertContains(page, t)
+        r = self.client.post("/accounts/profile/", {"first_name": "Newname", "last_name": "X", "email": "n@x.com", "phone": "9876543210"})
+        self.assertEqual(r.status_code, 302)
+        self.bde1.refresh_from_db()
+        self.assertEqual(self.bde1.first_name, "Newname")
+
+    def test_manager_dashboard_has_income_cards(self):
+        self.login(self.manager)
+        page = self.client.get("/")
+        for t in ("Verified income", "Paid expenses", "Net cash movement", "Outstanding receivables"):
+            self.assertContains(page, t)
+
+    def test_permission_over_limit_warns_but_is_allowed(self):
+        from datetime import time
+
+        from hr.models import HRSettings, Request
+
+        cfg = HRSettings.load()
+        cfg.monthly_permission_hours = 2
+        cfg.save()
+        self.login(self.bde1)
+        day = __import__("core.utils", fromlist=["today"]).today()
+        for i, (s, e) in enumerate(((time(10, 0), time(12, 0)), (time(15, 0), time(16, 0)))):
+            from datetime import timedelta
+
+            d = day + timedelta(days=i + 1)
+            r = self.client.post("/hr/requests/new/PERMISSION/", {"from_date": d.isoformat(), "start_time": s.strftime("%H:%M"), "end_time": e.strftime("%H:%M"), "reason": "personal work"}, follow=True)
+            self.assertEqual(r.status_code, 200)
+        self.assertEqual(Request.objects.filter(user=self.bde1, kind="PERMISSION").count(), 2)  # the second one was allowed
+        self.assertContains(r, "loss of pay")
+
+    def test_expense_business_splits_dashboards(self):
+        from datetime import date
+        from decimal import Decimal
+
+        from finance import metrics
+        from finance.models import Expense, ExpenseCategory, LedgerEntry
+
+        cat = ExpenseCategory.objects.create(name="Rent")
+        t = __import__("core.utils", fromlist=["today"]).today()
+        for biz, amt in (("TRAINING", "300"), ("SERVICES", "700")):
+            e = Expense.objects.create(business=biz, category=cat, description="x", amount=Decimal(amt), submitted_by=self.founder, status="APPROVED", payment_status="PAID", paid_on=t, expense_id=f"EX-{biz}")
+            LedgerEntry.objects.create(txn_id=f"T-{biz}", entry_type="EXPENSE", direction="OUT", amount=Decimal(amt), expense=e, txn_date=t)
+        self.assertEqual(metrics.paid_expenses(t, t), Decimal("300"))
+        self.assertEqual(metrics.services_expenses(t, t), Decimal("700"))
+
+    def test_profile_photo_upload(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        self.login(self.bde1)
+        r = self.client.post("/accounts/profile/photo/", {"photo": SimpleUploadedFile("me.png", png_bytes(), content_type="image/png")})
+        self.assertEqual(r.status_code, 302)
+        self.bde1.refresh_from_db()
+        self.assertIsNotNone(self.bde1.photo_id)
+        self.login(self.bde2)  # every signed-in colleague may see a profile picture
+        self.assertEqual(self.client.get(f"/documents/{self.bde1.photo_id}/").status_code, 200)
+        r = self.client.post("/accounts/profile/photo/", {"photo": SimpleUploadedFile("x.pdf", b"%PDF-1.4 x", content_type="application/pdf")})
+        self.bde2.refresh_from_db()
+        self.assertIsNone(self.bde2.photo_id)  # PDFs are not accepted as a picture

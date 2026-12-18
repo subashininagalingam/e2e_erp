@@ -48,6 +48,7 @@ NAV = [
     ("My Work", "Team Availability", "hr:team_status", "people", R.STAFF),
     ("My Work", "Meetings", "meetings:calendar", "calendar-event", R.STAFF),
     ("My Work", "Team Report", "hr:team_report", "clipboard-data", R.REPORT_VIEWERS),
+    ("My Work", "Daily Report", "hr:daily_reports", "journal-check", R.PRODUCTIVITY_VIEWERS),
     ("My Work", "My Tasks", "taskboard:mine", "list-task", R.STAFF),
     ("My Work", "Team Tasks", "taskboard:team", "kanban", R.TEAM_TASK_VIEWERS),
     ("My Work", "My Payslips", "hr:my_payslips", "wallet2", R.STAFF),
@@ -193,7 +194,7 @@ def erp_context(request):
 
     unread_qs = Notification.objects.filter(user=user, read_at__isnull=True)
     labels = dict(R.CHOICES)
-    ctx = {"org": OrganizationSettings.load(), "asset_v": _asset_version(), "show_business_switch": user.role in B.SWITCH_ROLES and B.switch_applies(request.path), "business": biz, "business_choices": B.CHOICES, "nav_sections": sections, "mobile_tabs": tabs, "unread_count": unread_qs.count(), "recent_notifications": list(unread_qs[:6]),
+    ctx = {"org": OrganizationSettings.load(), "asset_v": _asset_version(), "show_business_switch": user.role in B.SWITCH_ROLES and B.switch_applies(request.path), "business": biz, "business_choices": B.CHOICES, "nav_sections": sections, "show_nav_filter": user.role in (R.FOUNDER, R.MANAGER), "mobile_tabs": tabs, "unread_count": unread_qs.count(), "recent_notifications": list(unread_qs[:6]),
            "role_options": [(r, labels[r]) for r in sorted(user.role_set, key=lambda x: (x != user.primary_role, x)) if r in labels]}
     if user.role in R.STAFF:
         ctx["birthdays_today"] = birthdays_today()

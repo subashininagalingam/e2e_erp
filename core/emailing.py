@@ -39,7 +39,7 @@ def _dispatch(pk):
 
 
 def queue_email(*, to, subject, heading, lines=(), rows=(), action_url="", action_label="", email_type="GENERAL",
-                related_type="", related_id="", related_label="", attachments=None, student_facing=False):
+                related_type="", related_id="", related_label="", attachments=None, student_facing=False, cc=(), body_text=None, body_html=None, headers=None):
     """Create an EmailLog row and hand delivery to Celery after the surrounding transaction commits."""
     if not to:
         return None
@@ -48,11 +48,12 @@ def queue_email(*, to, subject, heading, lines=(), rows=(), action_url="", actio
         "org": org, "heading": heading, "lines": list(lines), "rows": list(rows),
         "action_url": action_url, "action_label": action_label, "student_facing": student_facing,
     }
+    cc = [c.strip() for c in cc if c and c.strip() and c.strip().lower() != to.strip().lower()]
     entry = EmailLog.objects.create(
-        recipient=to, email_type=email_type, related_type=related_type, related_id=str(related_id),
+        recipient=to, cc=",".join(cc), headers=headers or {}, email_type=email_type, related_type=related_type, related_id=str(related_id),
         related_label=related_label, subject=subject[:255],
-        body_text=render_to_string("emails/generic.txt", ctx),
-        body_html=render_to_string("emails/generic.html", ctx),
+        body_text=body_text if body_text is not None else render_to_string("emails/generic.txt", ctx),
+        body_html=body_html if body_html is not None else render_to_string("emails/generic.html", ctx),
         attachments=attachments or [],
     )
     transaction.on_commit(lambda: _dispatch(entry.pk))
@@ -81,7 +82,8 @@ def deliver_email(pk):
     entry = EmailLog.objects.get(pk=pk)
     entry.attempt_count += 1
     try:
-        msg = EmailMultiAlternatives(entry.subject, entry.body_text, settings.DEFAULT_FROM_EMAIL, [entry.recipient])
+        msg = EmailMultiAlternatives(entry.subject, entry.body_text, settings.DEFAULT_FROM_EMAIL, [entry.recipient],
+                                     cc=[c for c in entry.cc.split(",") if c], headers=entry.headers or None)
         msg.attach_alternative(entry.body_html, "text/html")
         for att in entry.attachments:
             with private_storage.open(att["path"], "rb") as fh:

@@ -57,6 +57,12 @@ def services_context(request):
         _card("Payments to verify", len(to_verify), "shield-check", "warning", _rs(sum((D(p.amount) for p in to_verify), ZERO)) + " reported") if can_verify else
         _card("Due in next 14 days", upcoming.count(), "calendar-event", "info"),
     ]
+    if user.role in (R.FOUNDER, R.MANAGER, R.FINANCE):  # expenses booked to IT Services reduce the services money
+        from finance.metrics import services_expenses
+
+        spent = services_expenses(s, e)
+        cards += [_card("Paid expenses (IT Services)", _rs(spent), "receipt", "danger", "Expenses booked to IT Services, paid this month"),
+                  _card("Net cash movement (IT Services)", _rs(received_month - spent), "arrow-left-right", "primary", "Verified received - paid expenses. Not profit")]
     months = [add_months(t.replace(day=1), -i) for i in range(11, -1, -1)]
     series = []
     for m in months:

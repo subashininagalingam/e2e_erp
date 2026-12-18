@@ -133,7 +133,7 @@ def ledger(request):
         rev = ""
         if can_reverse and x.payment_id and x.direction == "IN" and not hasattr(x, "reversed_by"):
             rev = cell("Reverse", f"/finance/payments/{x.payment_id}/reverse/")
-        return [cell(x.txn_id), cell(f"{x.txn_date:%d %b %Y}"), cell(x.get_entry_type_display()), cell(who, link), cell(x.reference), money_cell(x.amount),
+        return [cell(x.txn_id), cell(f"{x.txn_date:%d %b %Y}"), cell(x.get_entry_type_display() + (f" ({x.expense.get_business_display()})" if x.expense_id and x.expense.business == "SERVICES" else "")), cell(who, link), cell(x.reference), money_cell(x.amount),
                 cell("In" if x.direction == "IN" else "Out", badge="VERIFIED" if x.direction == "IN" else "OVERDUE"), cell(x.notes[:60]), rev or cell("")]
 
     acts = [action("Other income / adjustment", "/finance/ledger/manual/", "btn-outline-primary", "plus-slash-minus")] if can_reverse else []
@@ -166,6 +166,7 @@ def expense_list(request):
         "q": forms.CharField(required=False, widget=forms.TextInput(attrs={"placeholder": "ID, description or vendor"})),
         "category": forms.ModelChoiceField(ExpenseCategory.objects.all(), required=False, empty_label="All categories"),
         "status": forms.ChoiceField(required=False, choices=[("", "Any status")] + Expense.STATUSES),
+        "business": forms.ChoiceField(required=False, choices=[("", "IT Training & IT Services")] + Expense.BUSINESSES),
         "start": forms.DateField(required=False, widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")),
         "end": forms.DateField(required=False, widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")),
     })
@@ -178,6 +179,7 @@ def expense_list(request):
             qs = qs.filter(Q(expense_id__icontains=cd["q"]) | Q(description__icontains=cd["q"]) | Q(vendor__icontains=cd["q"]))
         qs = qs.filter(category=cd["category"]) if cd["category"] else qs
         qs = qs.filter(status=cd["status"]) if cd["status"] else qs
+        qs = qs.filter(business=cd["business"]) if cd["business"] else qs
         qs = qs.filter(expense_date__gte=cd["start"]) if cd["start"] else qs
         qs = qs.filter(expense_date__lte=cd["end"]) if cd["end"] else qs
     sub = qs.aggregate(t=Sum("amount"))["t"] or Decimal("0.00")
@@ -187,8 +189,8 @@ def expense_list(request):
     if request.user.role in (R.FOUNDER, R.FINANCE):
         acts.append(action("Categories", "/finance/expenses/categories/", icon="tags"))
     return render_table(
-        request, title="Expenses", filter_form=f, qs=qs, actions=acts, columns=["ID", "Date", "Category", "Description", "Amount", "Approval", "Payment", "By"],
-        row=lambda e: [cell(e.expense_id, f"/finance/expenses/{e.pk}/"), cell(f"{e.expense_date:%d %b %Y}"), cell(e.category.name), cell(e.description[:50]), money_cell(e.amount),
+        request, title="Expenses", filter_form=f, qs=qs, actions=acts, columns=["ID", "Date", "For", "Category", "Description", "Amount", "Approval", "Payment", "By"],
+        row=lambda e: [cell(e.expense_id, f"/finance/expenses/{e.pk}/"), cell(f"{e.expense_date:%d %b %Y}"), cell(e.get_business_display()), cell(e.category.name), cell(e.description[:50]), money_cell(e.amount),
                        cell(e.get_status_display(), badge=e.status), cell(e.get_payment_status_display(), badge="PAID" if e.payment_status == "PAID" else "UNPAID"), cell(str(e.submitted_by))],
         totals=[("Submitted (all statuses)", f"Rs. {sub}"), ("Approved (incl. paid)", f"Rs. {appr + paid}"), ("Paid = cash outflow", f"Rs. {paid}")])
 

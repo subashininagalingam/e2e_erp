@@ -6,6 +6,7 @@
     <form method="post" {% if is_edit %}data-dirty-only{% endif %} {% if multipart %}enctype="multipart/form-data"{% endif %} novalidate>
       {% csrf_token %}
       {% if form.non_field_errors %}<div class="danger-banner mb-3">{% for e in form.non_field_errors %}<div><i class="bi bi-x-octagon"></i> {{ e }}</div>{% endfor %}</div>{% endif %}
+      {% if lop_warning %}<div class="alert alert-warning d-flex gap-2 align-items-start mb-3" role="alert"><i class="bi bi-exclamation-triangle-fill"></i><div><strong>Loss of Pay warning.</strong> {{ lop_warning }}</div></div>{% endif %}
       {% block form_top %}{% endblock %}
       <div class="row g-3">
         {% for field in form %}

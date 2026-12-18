@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views, views_r5
+from . import views, views_daily, views_r5
 
 app_name = "hr"
 urlpatterns = [
@@ -31,6 +31,9 @@ urlpatterns = [
     path("lunch/", views_r5.lunch_history, name="lunch_history"),
     path("lunch/status/", views_r5.lunch_status_api, name="lunch_status"),
     path("team-report/", views_r5.team_report, name="team_report"),
+    path("daily/", views_daily.daily_reports, name="daily_reports"),
+    path("daily/new/", views_daily.daily_new, name="daily_new"),
+    path("daily/<int:pk>/", views_daily.daily_detail, name="daily_detail"),
     # HR
     path("", views.dashboard, name="dashboard"),
     path("attendance/", views.attendance_monitor, name="attendance"),

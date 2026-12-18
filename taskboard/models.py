@@ -22,6 +22,7 @@ class Task(models.Model):
     assigned_to = models.ForeignKey(USER, on_delete=models.PROTECT, related_name="tasks_received")
     priority = models.CharField(max_length=8, choices=PRIORITIES, default=MEDIUM)
     due_date = models.DateField(null=True, blank=True, db_index=True)
+    due_time = models.TimeField(null=True, blank=True, help_text="Optional - the time of day the task is due")
     status = models.CharField(max_length=12, choices=STATUSES, default=TODO, db_index=True)
     progress = models.PositiveSmallIntegerField(default=0)  # 0..100, updated by the assignee
     created_at = models.DateTimeField(auto_now_add=True)
@@ -47,7 +48,18 @@ class Task(models.Model):
 
     @property
     def is_overdue(self):
-        return bool(self.due_date and self.is_open and self.due_date < today())
+        if not (self.due_date and self.is_open):
+            return False
+        if self.due_date != today():
+            return self.due_date < today()
+        return bool(self.due_time and self.due_time < timezone.localtime().time())  # due today: late only once the due time has passed
+
+    @classmethod
+    def overdue_q(cls):
+        """Open tasks past their deadline: an earlier date, or today with a due time that has already passed."""
+        from django.db.models import Q
+
+        return Q(status__in=cls.OPEN) & (Q(due_date__lt=today()) | Q(due_date=today(), due_time__lt=timezone.localtime().time()))
 
 
 class TaskUpdate(models.Model):

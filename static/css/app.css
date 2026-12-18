@@ -2184,3 +2184,14 @@ button[type=submit]:disabled { cursor: not-allowed; }
 /* the "2" in the sign-in page wordmark spins exactly like the sidebar's */
 .auth-wrap .brand-two, .auth-mobile-brand .brand-two { display: inline-block; transform-origin: 50% 58%; animation: e2e-two-spin 5s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .auth-wrap .brand-two, .auth-mobile-brand .brand-two { animation: none; } }
+
+
+/* Sidebar menu search (Founder / Manager) */
+.sidebar .nav-filter { position: relative; padding: 10px 12px 2px; }
+.sidebar .nav-filter > i.bi-search { position: absolute; left: 24px; top: 50%; transform: translateY(-35%); color: #7d8696; font-size: .85rem; pointer-events: none; }
+.sidebar .nav-filter input { width: 100%; background: rgba(255, 255, 255, .07); border: 1px solid rgba(255, 255, 255, .1); border-radius: 10px; color: #e8ebf2; font-size: .85rem; padding: 7px 30px 7px 32px; outline: none; }
+.sidebar .nav-filter input::placeholder { color: #7d8696; }
+.sidebar .nav-filter input:focus { border-color: rgba(255, 255, 255, .3); background: rgba(255, 255, 255, .1); }
+.sidebar .nav-filter input::-webkit-search-cancel-button { display: none; }
+.sidebar .nav-filter button { position: absolute; right: 20px; top: 50%; transform: translateY(-35%); background: none; border: 0; color: #9aa3b5; font-size: .75rem; padding: 2px 4px; }
+.sidebar .nav-empty { color: #7d8696; font-size: .82rem; padding: 14px 12px; }

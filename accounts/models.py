@@ -120,6 +120,7 @@ class User(AbstractUser):
     extra_roles = models.CharField("Additional roles", max_length=200, blank=True, default="", help_text="Stored as ,ROLE,ROLE, - use the form to change it.")
     phone = models.CharField(max_length=15, blank=True)
     team = models.ForeignKey(Team, null=True, blank=True, on_delete=models.SET_NULL, related_name="members")
+    photo = models.ForeignKey("core.UploadedDocument", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")  # profile picture
 
     # --- HR profile -------------------------------------------------------
     employee_code = models.CharField(max_length=20, blank=True, db_index=True)
@@ -129,6 +130,8 @@ class User(AbstractUser):
                                    help_text="Reporting person: first approver of leave/permission requests and the person who allocates tasks.")
     shift_start = models.TimeField("Login time", null=True, blank=True, help_text="Expected check-in time. Leave empty to use the company working hours (HR Settings).")
     shift_end = models.TimeField("Logout time", null=True, blank=True, help_text="Expected check-out time. Leave empty to use the company working hours.")
+    internship_start = models.DateField("Internship start date", null=True, blank=True)
+    internship_end = models.DateField("Internship end date", null=True, blank=True, help_text="Founder, Manager, HR and the reporting person are reminded during the last 15 days.")
     date_of_birth = models.DateField(null=True, blank=True, help_text="Used only for the 'Wish Happy Birthday' reminder (name only is shown).")
     ACTIVE_EMP, PROBATION, NOTICE, INACTIVE_EMP = "ACTIVE", "PROBATION", "NOTICE", "INACTIVE"
     EMPLOYMENT_STATUSES = [(ACTIVE_EMP, "Active"), (PROBATION, "Probation"), (NOTICE, "Serving notice"), (INACTIVE_EMP, "Inactive / exited")]
@@ -159,6 +162,13 @@ class User(AbstractUser):
         return self.get_full_name() or self.username
 
     # Dual-role helpers ----------------------------------------------------
+    @property
+    def is_intern(self):
+        """Interns have IDs like E2E-I01 (the Employee / Intern choice at creation decides this, not the role)."""
+        import re
+
+        return bool(re.match(r"^E2E-I\d", self.employee_code or "", re.I))
+
     @property
     def extra_role_list(self):
         return [r for r in (self.extra_roles or "").split(",") if r]
