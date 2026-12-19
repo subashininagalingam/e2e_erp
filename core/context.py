@@ -55,6 +55,7 @@ NAV = [
     ("HR", "HR Dashboard", "hr:dashboard", "people", R.HR_VIEWERS),
     ("HR", "Attendance Monitor", "hr:attendance", "calendar-check", R.HR_VIEWERS),
     ("HR", "Employees", "hr:employees", "person-badge", R.HR_VIEWERS),
+    ("HR", "Interviews", "hr:interviews", "person-lines-fill", R.HR_VIEWERS),
     ("HR", "Salary Structures", "hr:salary_list", "cash-coin", R.PAYROLL_VIEWERS),
     ("HR", "Payroll", "hr:payroll", "receipt-cutoff", R.PAYROLL_VIEWERS),
     ("HR", "Holidays", "hr:holidays", "calendar-heart", R.HR_VIEWERS),

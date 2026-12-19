@@ -249,3 +249,29 @@ def delete_attachment(att_id, user):
     log_audit("TASK_FILE_DELETED", actor=user, obj=task, previous={"file": name})
     transaction.on_commit(lambda: storage.delete(path))
     return name
+
+
+@transaction.atomic
+def update_task(task_id, user, form):
+    """Edit an open task's title / description / assignee / priority / due date. Allocator, Founder and Manager only."""
+    task = Task.objects.select_for_update().select_related("assigned_by", "assigned_to").get(pk=task_id)
+    if user.pk != task.assigned_by_id and user.role not in (R.FOUNDER, R.MANAGER):
+        raise TaskError("Only the person who allocated the task can edit it.")
+    if not task.is_open:
+        raise TaskError("A closed task cannot be edited.")
+    old_to, old = task.assigned_to, {"title": task.title, "priority": task.priority, "due": str(task.due_date), "to": task.assigned_to.username}
+    new = form.save(commit=False)
+    if new.assigned_to_id != old_to.pk and not assignable_users(user).filter(pk=new.assigned_to_id).exists():
+        raise TaskError("You can only allocate tasks to people who report to you.")
+    if "due_date" in form.changed_data or "due_time" in form.changed_data:
+        new.overdue_level, new.last_overdue_notice = 0, None
+    new.save()
+    changed = ", ".join(f for f in form.changed_data if f in ("title", "description", "assigned_to", "priority", "due_date", "due_time")) or "details"
+    TaskUpdate.objects.create(task=new, user=user, kind="EDITED", status=new.status, progress=new.progress, note=f"Task edited ({changed}).")
+    log_audit("TASK_EDITED", actor=user, obj=new, previous=old, new={"title": new.title, "priority": new.priority, "due": str(new.due_date), "to": new.assigned_to.username}, comment=changed)
+    if new.assigned_to_id != old_to.pk:
+        transaction.on_commit(lambda: _mail(new.assigned_to, new, f"Task allocated to you: {new.title}", "A task was allocated to you", f"{user} moved this task to you (was with {old_to})."))
+        transaction.on_commit(lambda: _mail(old_to, new, f"Task reassigned: {new.title}", "A task was reassigned", f"{user} reassigned this task to {new.assigned_to}."))
+    else:
+        transaction.on_commit(lambda: _mail(new.assigned_to, new, f"Task updated: {new.title}", "A task was updated", f"{user} edited this task ({changed})."))
+    return new

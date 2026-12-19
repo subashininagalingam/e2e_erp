@@ -44,7 +44,11 @@ def to_pdf(title, sections, filename):
     from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
     buf = io.BytesIO()
-    doc = SimpleDocTemplate(buf, pagesize=landscape(A4), leftMargin=12 * mm, rightMargin=12 * mm, topMargin=12 * mm, bottomMargin=12 * mm, title=title)
+    from core import letterhead
+    from core.models import OrganizationSettings
+
+    doc = SimpleDocTemplate(buf, pagesize=landscape(A4), leftMargin=12 * mm, rightMargin=12 * mm, topMargin=letterhead.TOP_MARGIN, bottomMargin=letterhead.BOTTOM_MARGIN, title=title)
+    deco = letterhead.make_page_decorator(OrganizationSettings.load().org_name, landscape(A4), "CONFIDENTIAL - for authorised internal use only")
     st = getSampleStyleSheet()
     cell_style = st["BodyText"]
     cell_style.fontSize = 8
@@ -60,7 +64,7 @@ def to_pdf(title, sections, filename):
         story.append(t)
         if sec.get("note"):
             story.append(Paragraph(f"<i>{sec['note']}</i>", cell_style))
-    doc.build(story)
+    doc.build(story, onFirstPage=deco, onLaterPages=deco)
     resp = HttpResponse(buf.getvalue(), content_type="application/pdf")
     resp["Content-Disposition"] = f'attachment; filename="{filename}.pdf"'
     return resp

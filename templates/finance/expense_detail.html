@@ -2,7 +2,7 @@
 {% load erp %}
 {% block content %}
 <div class="page-head"><div><h1>{{ e.expense_id }} <small class="fs-6">{{ e.status|badge:e.get_status_display }} {{ e.payment_status|badge:e.get_payment_status_display }}</small></h1><p class="text-muted">{{ e.description }}</p></div>
-  <div class="actions"><a class="btn btn-outline-secondary" href="{% url 'finance:expense_list' %}">Back to expenses</a></div></div>
+  <div class="actions">{% if can_edit %}<a class="btn btn-outline-primary" href="{% url 'finance:expense_edit' e.pk %}"><i class="bi bi-pencil-square"></i> Edit</a> {% endif %}<a class="btn btn-outline-secondary" href="{% url 'finance:expense_list' %}">Back to expenses</a></div></div>
 <div class="row g-3">
   <div class="col-lg-8"><div class="card"><div class="card-head"><h2>Details</h2></div><div class="card-body-e2e"><dl class="kv">
     <dt>Amount</dt><dd><b>{{ e.amount|inr }}</b></dd><dt>Date</dt><dd>{{ e.expense_date|date:"d M Y" }}</dd><dt>Category</dt><dd>{{ e.category }}</dd><dt>Expense for</dt><dd>{{ e.get_business_display }}</dd>

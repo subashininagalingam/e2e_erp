@@ -13,6 +13,7 @@ from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
 from reportlab.platypus import PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
+from core import letterhead
 from core.branding import brand_rl
 
 from core.models import OrganizationSettings
@@ -166,7 +167,8 @@ def to_pdf(reports, summary_rows=None, title="Report"):
     org = OrganizationSettings.load()
     styles = getSampleStyleSheet()
     buf = io.BytesIO()
-    doc = SimpleDocTemplate(buf, pagesize=landscape(A4), leftMargin=12 * mm, rightMargin=12 * mm, topMargin=12 * mm, bottomMargin=14 * mm, title=title, author=org.org_name)
+    doc = SimpleDocTemplate(buf, pagesize=landscape(A4), leftMargin=12 * mm, rightMargin=12 * mm, topMargin=letterhead.TOP_MARGIN, bottomMargin=letterhead.BOTTOM_MARGIN, title=title,
+                            author=org.org_name)
     story = []
     if summary_rows is not None:
         story += [Paragraph(title, ParagraphStyle("t", parent=styles["Title"], textColor=RED, alignment=0)),
@@ -181,13 +183,7 @@ def to_pdf(reports, summary_rows=None, title="Report"):
         if i < len(reports) - 1:
             story.append(PageBreak())
 
-    def footer(c, d):
-        c.saveState()
-        c.setFont("Helvetica", 7.5)
-        c.setFillColor(colors.grey)
-        c.drawString(12 * mm, 7 * mm, f"{org.org_name} - {CONFIDENTIAL}")
-        c.drawRightString(landscape(A4)[0] - 12 * mm, 7 * mm, f"Page {d.page}")
-        c.restoreState()
+    footer = letterhead.make_page_decorator(org.org_name, landscape(A4), CONFIDENTIAL)  # same top / bottom as the company certificate
 
     doc.build(story, onFirstPage=footer, onLaterPages=footer)
     return buf.getvalue()

@@ -2,7 +2,7 @@
 {% load erp %}
 {% block content %}
 <div class="page-head"><div><h1>{{ task.title }}</h1><p class="text-muted">Allocated by {{ task.assigned_by }} to {{ task.assigned_to }} · {{ task.get_priority_display }} priority{% if task.due_date %} · due {{ task.due_date|date:"d M Y" }}{% if task.due_time %}, {{ task.due_time|time:"h:i A" }}{% endif %}{% if task.is_overdue %} <span class="badge bg-danger">overdue</span>{% endif %}{% endif %}</p></div>
-  <div class="actions"><span class="badge bg-secondary align-self-center fs-6">{{ task.get_status_display }}</span></div></div>
+  <div class="actions">{% if can_edit %}<a class="btn btn-outline-primary btn-sm align-self-center" href="{% url 'taskboard:edit' task.pk %}"><i class="bi bi-pencil-square"></i> Edit task</a>{% endif %}<span class="badge bg-secondary align-self-center fs-6">{{ task.get_status_display }}</span></div></div>
 <div class="row g-3">
   <div class="col-lg-7" data-aos="fade-up">
     <div class="card mb-3"><div class="card-body-e2e">
@@ -32,7 +32,7 @@
     {% if progress_form %}
     <div class="card form-card mb-3"><div class="card-head"><h2>Update my progress</h2></div><div class="card-body-e2e">
       <form method="post" action="{% url 'taskboard:progress' task.pk %}" enctype="multipart/form-data">{% csrf_token %}
-        <div class="row g-3"><div class="col-md-6"><label class="form-label small">Status</label>{{ progress_form.status }}</div><div class="col-md-6"><label class="form-label small">Progress %</label>{{ progress_form.progress }}</div>
+        <div class="row g-3"><div class="col-md-6"><label class="form-label small">Status</label>{{ progress_form.status }}</div><div class="col-md-6"><label class="form-label small">Progress % <span class="text-muted">(now {{ task.progress }}%)</span></label>{{ progress_form.progress }}<div class="small mt-1" id="progDelta" data-now="{{ task.progress }}"></div></div>
         <div class="col-12"><label class="form-label small">{{ progress_form.note.label }}</label>{{ progress_form.note }}</div>
         <div class="col-md-6"><label class="form-label small">{{ progress_form.voice_note.label }}</label>{% include "taskboard/_recorder.html" with field=progress_form.voice_note %}</div>
         <div class="col-md-6"><label class="form-label small">{{ progress_form.attachments.label }}</label>{{ progress_form.attachments }}</div></div>
@@ -68,10 +68,15 @@
   </div>
   <div class="col-lg-5" data-aos="fade-up"><div class="card"><div class="card-head"><h2>Timeline</h2></div><div class="card-body-e2e">
     <ul class="timeline">{% for u in updates %}<li class="{% if u.kind == 'ACCEPTED' %}ok{% elif u.kind == 'REOPENED' or u.kind == 'OVERDUE' or u.status == 'BLOCKED' %}bad{% endif %}">
-      <b>{{ u.user|default:"System" }}</b> <span class="text-muted small">{{ u.kind|title }}{% if u.status %} · {{ u.status }}{% endif %}{% if u.progress is not None %} · {{ u.progress }}%{% endif %}</span>
+      <b>{{ u.user|default:"System" }}</b> <span class="text-muted small">{{ u.kind|title }}{% if u.status %} · {{ u.status }}{% endif %}{% if u.progress is not None %} · {{ u.progress }}%{% endif %}</span>{% if u.delta %} <span class="badge bg-{% if u.delta > 0 %}success{% else %}danger{% endif %}-subtle text-{% if u.delta > 0 %}success{% else %}danger{% endif %}">{% if u.delta > 0 %}+{% endif %}{{ u.delta }}% progress</span>{% endif %}
       {% if u.note %}<div class="small">{{ u.note|linebreaksbr }}</div>{% endif %}
       {% for a in u.attachments.all %}<div class="small"><i class="bi bi-{% if a.kind == 'VOICE' %}mic{% elif a.kind == 'IMAGE' %}image{% else %}file-earmark{% endif %}"></i> {{ a.original_name|truncatechars:28 }}</div>{% endfor %}
       <div class="small text-muted">{{ u.created_at|date:"d M Y h:i A" }}</div></li>{% endfor %}</ul>
   </div></div></div>
 </div>
+<script>
+(function(){var r=document.querySelector("#progDelta");if(!r)return;var inp=document.querySelector("input[name=progress]"),now=parseInt(r.dataset.now,10)||0;
+ function show(){var v=parseInt(inp.value,10)||0,d=v-now;r.innerHTML="New progress: <b>"+v+"%</b> &nbsp;("+(d>0?"+":"")+d+"% from "+now+"%)";r.className="small mt-1 "+(d>0?"text-success":d<0?"text-danger":"text-muted");}
+ inp.addEventListener("input",show);show();})();
+</script>
 {% endblock %}

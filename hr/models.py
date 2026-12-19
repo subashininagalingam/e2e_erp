@@ -8,7 +8,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from core.models import private_storage
-from core.utils import today
+from core.utils import fmt_hm, today
 
 USER = settings.AUTH_USER_MODEL
 ZERO = Decimal("0.00")
@@ -25,7 +25,7 @@ class HRSettings(models.Model):
     weekly_off_days = models.CharField("Weekly off days", max_length=20, default="6", help_text="Comma separated, Monday=0 ... Sunday=6. Example: 6 for Sunday, 5,6 for Saturday+Sunday.")
     annual_paid_leave = models.DecimalField("Paid leave per financial year (days)", max_digits=5, decimal_places=1, default=Decimal("12.0"),
                                             help_text="Approved leave beyond this is treated as loss of pay in payroll. Compensatory leave never reduces it.")
-    monthly_permission_hours = models.DecimalField("Permission limit per month (hours, 0 = no limit)", max_digits=4, decimal_places=1, default=Decimal("0.0"))
+    monthly_permission_hours = models.DecimalField("Permission limit per month (hours, 0 = no limit)", max_digits=4, decimal_places=1, default=Decimal("2.0"))
     office_name = models.CharField(max_length=80, default="Errors2Experts")
     office_address = models.CharField(max_length=250, default="Errors2Experts, First Floor, Aruna Clinic, City Hospital, opposite Trichy - Dindigul Road, NGO Colony, Dindigul, Tamil Nadu 624005")
     office_lat = models.DecimalField("Office latitude", max_digits=9, decimal_places=6, null=True, blank=True,
@@ -160,7 +160,7 @@ class Request(models.Model):
     start_time = models.TimeField(null=True, blank=True)
     end_time = models.TimeField(null=True, blank=True)
     days = models.DecimalField(max_digits=5, decimal_places=1, default=Decimal("0.0"))  # working days (leave kinds)
-    hours = models.DecimalField(max_digits=4, decimal_places=2, default=ZERO)  # permission kinds
+    hours = models.DecimalField(max_digits=6, decimal_places=4, default=ZERO)  # permission kinds (exact to the minute)
     reason = models.TextField()
     compensate_on = models.DateField(null=True, blank=True, help_text="The day the person worked / will work extra to make up for this request.")
     compensation_note = models.CharField(max_length=255, blank=True)
@@ -202,8 +202,8 @@ class Request(models.Model):
         if self.kind == self.REGULARIZE:
             return f"{day} · in {t(self.start_time)} / out {t(self.end_time)}"
         if not (self.start_time or self.end_time):
-            return day if not self.hours else f"{day} · {self.hours:g} h"
-        hrs = f" · {self.hours:g} h" if self.hours else ""
+            return day if not self.hours else f"{day} · {fmt_hm(self.hours)}"
+        hrs = f" · {fmt_hm(self.hours)}" if self.hours else ""
         return f"{day} · {t(self.start_time)}-{t(self.end_time)}{hrs}"
 
 
@@ -413,3 +413,37 @@ class ProductivityReply(models.Model):
 
     class Meta:
         ordering = ["created_at", "id"]
+
+
+class InterviewCandidate(models.Model):
+    """HR's interview coordination: a candidate, when/who interviews them and where they stand."""
+    SCHEDULED, PENDING, SELECTED, REJECTED, ON_HOLD = "SCHEDULED", "PENDING", "SELECTED", "REJECTED", "ON_HOLD"
+    STATUSES = [(SCHEDULED, "Scheduled"), (PENDING, "Pending"), (SELECTED, "Selected"), (REJECTED, "Rejected"), (ON_HOLD, "On hold")]
+    ONLINE, IN_PERSON = "ONLINE", "IN_PERSON"
+    MODES = [(IN_PERSON, "In person"), (ONLINE, "Online")]
+
+    name = models.CharField(max_length=120)
+    phone = models.CharField(max_length=20)
+    email = models.EmailField(blank=True)
+    position = models.CharField("Position applied for", max_length=120)
+    interview_at = models.DateTimeField("Interview date & time", null=True, blank=True)
+    mode = models.CharField(max_length=10, choices=MODES, default=IN_PERSON)
+    meeting_link = models.URLField(blank=True)
+    interviewer = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="interviews_taken")
+    status = models.CharField(max_length=10, choices=STATUSES, default=PENDING, db_index=True)
+    feedback = models.TextField("Feedback / notes", blank=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
+    status_changed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    status_changed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.name} - {self.position}"
+
+    @property
+    def is_today(self):
+        return bool(self.interview_at and timezone.localtime(self.interview_at).date() == today())

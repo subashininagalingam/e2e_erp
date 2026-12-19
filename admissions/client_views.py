@@ -274,7 +274,7 @@ def client_payment_queue(request):
     items = []
     for p in qs:
         dup = ClientPayment.objects.filter(reference=p.reference).exclude(pk=p.pk).exclude(status="REJECTED").exists() if p.reference else False
-        items.append({"p": p, "dup": dup, "own": p.reported_by_id == request.user.id})
+        items.append({"p": p, "dup": dup, "own": p.reported_by_id == request.user.id and request.user.role != R.FOUNDER})
     return render(request, "admissions/client_payment_queue.html", {"title": "Payment Verification - Clients", "items": items})
 
 

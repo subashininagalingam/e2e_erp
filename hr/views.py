@@ -54,7 +54,7 @@ def _month_page(request, target, *, own):
         {"label": "Leave taken", "value": f"{s['leave']:g}", "icon": "calendar2-x", "tone": "info", "hint": f"{s['sick_leave']:g} sick · {s['leave'] - s['comp_leave'] - s['sick_leave']:g} casual · {s['comp_leave']:g} compensatory"},
         {"label": "Absent", "value": f"{s['absent']:g}", "icon": "x-circle", "tone": "danger", "hint": "unexplained, counted as loss of pay"},
         {"label": "Late arrivals", "value": f"{s['late']:g}", "icon": "alarm", "tone": "warning", "hint": f"grace {HRSettings.load().grace_minutes} min"},
-        {"label": "Hours worked", "value": services.fmt_seconds(s["seconds"]), "icon": "stopwatch", "tone": "primary", "hint": f"permissions: {s['permission_hours']:g} h"},
+        {"label": "Hours worked", "value": services.fmt_seconds(s["seconds"]), "icon": "stopwatch", "tone": "primary", "hint": f"permissions: {services.fmt_hm(s['permission_hours'])}"},
     ]
     first_weekday = data["days"][0]["weekday"]
     ctx = {"days": data["days"], "summary": s, "cards": cards, "blank_cells": range(first_weekday), "target": target, "own": own, "title": "My attendance" if own else f"Attendance - {target}",
@@ -88,6 +88,10 @@ def check_in(request):
     try:
         att = services.check_in(request.user, ip=get_client_ip(request), geo=_geo(request), on_duty=request.POST.get("mode") == "duty", duty_note=request.POST.get("duty_note", ""))
         log_audit("CHECK_IN", request=request, obj=att)
+        try:
+            services.notify_overdue_tasks_on_checkin(request.user)
+        except Exception:  # a reminder must never block a check-in
+            pass
         messages.success(request, f"Checked in at {timezone.localtime():%I:%M %p}." + (" You are marked late today." if att.is_late and att.sessions.count() == 1 else ""))
     except services.AttendanceError as e:
         messages.error(request, str(e))
@@ -346,7 +350,7 @@ def attendance_monitor(request):
         for r in rows:
             s = r["s"]
             w.writerow([r["user"].employee_code, str(r["user"]), r["user"].get_role_display(), f"{s['present']:g}", f"{s['leave']:g}", f"{s['sick_leave']:g}", f"{s['leave'] - s['comp_leave'] - s['sick_leave']:g}", f"{s['comp_leave']:g}", f"{s['absent']:g}", f"{s['late']:g}",
-                        f"{s['seconds'] / 3600:.2f}", f"{s['permission_hours']:g}"] + [d["code"] for d in r["days"]])
+                        f"{s['seconds'] / 3600:.2f}", f"{s['permission_hours']:.2f}"] + [d["code"] for d in r["days"]])
         log_audit("ATTENDANCE_EXPORTED", request=request, comment=f"{year}-{month:02d}")
         return resp
     return render(request, "hr/attendance_monitor.html", {"rows": rows, "day_numbers": range(1, calendar.monthrange(year, month)[1] + 1), "q": q, "role": role or "", "roles": R.CHOICES,
@@ -374,6 +378,11 @@ def attendance_edit(request, pk):
         messages.error(request, "; ".join(f"{k}: {v[0]}" for k, v in form.errors.items()))
         return redirect("hr:employee_attendance", pk=pk)
     d = form.cleaned_data
+    if d["date"] == today():  # today can be corrected only after the person has checked out for the day
+        sess = list(AttendanceSession.objects.filter(attendance__user=target, attendance__date=d["date"]))
+        if not sess or any(x.check_out is None for x in sess):
+            messages.error(request, f"{target} has not checked out today yet. Today's attendance can be corrected only after they check out.")
+            return redirect("hr:employee_attendance", pk=pk)
     att, _ = Attendance.objects.get_or_create(user=target, date=d["date"])
     before = {"status": att.status, "manual": att.is_manual, "worked": att.worked_seconds}
     if d["check_in"] and d["check_out"]:
@@ -514,8 +523,8 @@ def holidays(request):
     editor = request.user.role in R.HR_EDITORS or request.user.role == R.MANAGER
     ytxt = request.GET.get("year") or ""
     qs = Holiday.objects.filter(date__year=int(ytxt) if ytxt.isdigit() else today().year)
-    return render_table(request, title="Holidays", columns=["Date", "Day", "Holiday", ""], qs=qs, row=lambda h: [cell(f"{h.date:%d %b %Y}"), cell(f"{h.date:%A}"), cell(h.name),
-                        cell("Delete", f"/hr/holidays/{h.pk}/delete/", cls="post") if editor else cell("")],
+    return render_table(request, title="Holidays", columns=["Date", "Day", "Holiday", "", ""], qs=qs, row=lambda h: [cell(f"{h.date:%d %b %Y}"), cell(f"{h.date:%A}"), cell(h.name),
+                        cell("Edit", f"/hr/holidays/{h.pk}/edit/") if editor else cell(""), cell("Delete", f"/hr/holidays/{h.pk}/delete/", cls="post") if editor else cell("")],
                         actions=[action("Add holiday", "/hr/holidays/new/", "btn-primary", "plus-circle")] if editor else [], empty="No holidays added for this year.")
 
 
@@ -532,6 +541,23 @@ def holiday_new(request):
         messages.success(request, "Holiday added.")
         return redirect("hr:holidays")
     return form_page(request, form, title="Add holiday", breadcrumbs=[("Holidays", "/hr/holidays/")], cancel_url="/hr/holidays/")
+
+
+@config_editors
+def holiday_edit(request, pk):
+    h = get_object_or_404(Holiday, pk=pk)
+    form = HolidayForm(request.POST or None, instance=h)
+    if request.method == "POST" and form.is_valid():
+        if changes.needs_approval(request.user):
+            changes.propose_form(request, "holiday", form, instance=h, title=f"Change holiday: {h.name} ({h.date:%d %b %Y})")
+            messages.info(request, "Sent to the Founder for approval.")
+            return redirect("hr:holidays")
+        before = {"date": str(h.date), "name": h.name}
+        h = form.save()
+        log_audit("HOLIDAY_EDITED", request=request, obj=h, previous=before, new={"date": str(h.date), "name": h.name})
+        messages.success(request, "Holiday updated.")
+        return redirect("hr:holidays")
+    return form_page(request, form, title="Edit holiday", breadcrumbs=[("Holidays", "/hr/holidays/")], cancel_url="/hr/holidays/")
 
 
 @config_editors

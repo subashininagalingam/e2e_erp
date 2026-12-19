@@ -166,6 +166,7 @@
   document.querySelectorAll("form[data-geo]").forEach(function (form) {
     form.addEventListener("submit", function (e) {
       if (form.dataset.geoDone) return;
+      if (form.getAttribute("data-confirm") && form.getAttribute("data-confirmed") !== "1") return; // the confirmation popup runs first, then this handler re-runs
       e.preventDefault();
       var btn = form.querySelector("button[type=submit]"), label = btn ? btn.innerHTML : "";
       function go() { form.dataset.geoDone = "1"; if (btn) btn.innerHTML = label; HTMLFormElement.prototype.submit.call(form); }
@@ -260,7 +261,7 @@
     if (!status || !note || !btn) return;
     var s0 = status.value, n0 = (note.value || "").trim();
     function sync() { btn.disabled = status.value === s0 && (note.value || "").trim() === n0; }
-    status.addEventListener("change", sync);
+    status.addEventListener("change", function () { if (status.value !== s0 && (note.value || "").trim() === n0) note.value = ""; else if (status.value === s0) note.value = n0; sync(); });
     note.addEventListener("input", sync);
     sync();
   });

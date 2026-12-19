@@ -132,6 +132,8 @@ def respond(meeting, user, response):
     inv = MeetingParticipant.objects.filter(meeting=meeting, user=user).first()
     if inv is None or response not in (MeetingParticipant.ACCEPTED, MeetingParticipant.DECLINED):
         raise MeetingError("You are not invited to this meeting.")
+    if inv.response == response:  # already answered the same way: nothing to change (the page shows the button disabled)
+        return inv
     inv.response = response
     inv.save(update_fields=["response"])
     return inv

@@ -74,6 +74,23 @@ def paginate(request, qs, per_page=20):
     return Paginator(qs, per_page).get_page(request.GET.get("page"))
 
 
+def fmt_hm(hours):
+    """Decimal hours -> '1 h 44 m' (exact to the minute), '2 h', '45 m'."""
+    from decimal import Decimal
+
+    mins = int((Decimal(str(hours or 0)) * 60).quantize(Decimal("1")))
+    h, m = divmod(mins, 60)
+    return " ".join(x for x in (f"{h} h" if h else "", f"{m} m" if m else "") if x) or "0 m"
+
+
+def span_hours(start_time, end_time):
+    """Exact hours between two clock times of the same day (1:33 PM -> 5:17 PM = 1.7333 h = 1 h 44 m)."""
+    from decimal import Decimal
+
+    mins = (end_time.hour * 60 + end_time.minute) - (start_time.hour * 60 + start_time.minute)
+    return (Decimal(mins) / Decimal(60)).quantize(Decimal("0.0001"))
+
+
 def inr_format(value):
     """Indian digit grouping, e.g. 1234567.5 -> 12,34,567.50"""
     v = q2(value)

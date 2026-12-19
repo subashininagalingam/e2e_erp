@@ -191,6 +191,47 @@ def task_new(request):
 
 
 @staff_only
+def task_edit(request, pk):
+    task = get_object_or_404(Task.objects.select_related("assigned_to", "assigned_by"), pk=pk)
+    if not services.can_view(request.user, task):
+        raise PermissionDenied
+    if not (request.user.pk == task.assigned_by_id or request.user.role in (R.FOUNDER, R.MANAGER)):
+        raise PermissionDenied
+    if not task.is_open:
+        messages.error(request, "A closed task cannot be edited.")
+        return redirect("taskboard:detail", pk=pk)
+    form = TaskForm(request.POST or None, instance=task, assigner=request.user)
+    if task.assigned_to_id not in set(form.fields["assigned_to"].queryset.values_list("pk", flat=True)):
+        form.fields["assigned_to"].queryset = form.fields["assigned_to"].queryset | User.objects.filter(pk=task.assigned_to_id)
+    for f in ("voice_note", "attachments"):
+        form.fields.pop(f, None)
+    if request.method == "POST" and form.is_valid():
+        try:
+            services.update_task(pk, request.user, form)
+        except services.TaskError as e:
+            form.add_error(None, str(e))
+        else:
+            messages.success(request, "Task updated.")
+            return redirect("taskboard:detail", pk=pk)
+    return render(request, "taskboard/task_form.html", {"form": form, "title": f"Edit task - {task.title}", "is_edit": True, "breadcrumbs": [("Team tasks", "/tasks/team/")],
+                                                       "help_text": "Change the details, the person it is allocated to or the due date. The assignee is notified."})
+
+
+def _timeline(task):
+    """Newest first; every entry that carries a progress figure also gets `delta` = how many points it moved the task (60% after 40% = +20)."""
+    items = list(task.updates.select_related("user").prefetch_related("attachments").order_by("created_at", "id"))
+    prev = 0
+    for u in items:
+        u.delta = None
+        if u.progress is not None:
+            if u.kind in ("UPDATE", "REOPENED", "ACCEPTED") and u.progress != prev:
+                u.delta = u.progress - prev
+            prev = u.progress
+    items.reverse()
+    return items
+
+
+@staff_only
 def task_detail(request, pk):
     task = get_object_or_404(Task.objects.select_related("assigned_to", "assigned_by"), pk=pk)
     if not services.can_view(request.user, task):
@@ -200,10 +241,10 @@ def task_detail(request, pk):
     can_review = (user.pk == task.assigned_by_id or user.role in (R.FOUNDER, R.MANAGER)) and not is_assignee
     progress_form = ProgressForm(initial={"status": Task.IN_PROGRESS if task.status in (Task.TODO, Task.BLOCKED, Task.REVISION) else task.status, "progress": task.progress}) if is_assignee and task.status in Task.WORKING else None
     can_modify = user.role != R.HR and (is_assignee or can_review)
-    return render(request, "taskboard/detail.html", {"task": task, "updates": task.updates.select_related("user").prefetch_related("attachments"), "progress_form": progress_form, "review_form": ReviewForm(),
+    return render(request, "taskboard/detail.html", {"task": task, "updates": _timeline(task), "progress_form": progress_form, "review_form": ReviewForm(),
                                                     "attachments": [(a, services.can_delete_attachment(request.user, a)) for a in task.attachments.select_related("uploaded_by", "task")], "attach_form": AttachForm() if can_modify else None,
                                                     "extend_form": ExtendDueForm(initial={"due_date": task.due_date, "due_time": task.due_time}) if can_review and task.is_open else None,
-                                                    "can_review": can_review, "title": task.title, "breadcrumbs": [("My tasks" if is_assignee else "Team tasks", "/tasks/" if is_assignee else "/tasks/team/")]})
+                                                    "can_review": can_review, "can_edit": task.is_open and (user.pk == task.assigned_by_id or user.role in (R.FOUNDER, R.MANAGER)), "title": task.title, "breadcrumbs": [("My tasks" if is_assignee else "Team tasks", "/tasks/" if is_assignee else "/tasks/team/")]})
 
 
 @staff_only

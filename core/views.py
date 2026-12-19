@@ -1,3 +1,4 @@
+from django.utils.http import url_has_allowed_host_and_scheme
 import mimetypes
 
 from django import forms
@@ -282,6 +283,9 @@ def notifications_poll(request):
 def notifications_read_all(request):
     n = mark_all_read(request.user)
     messages.success(request, f"{n} notification(s) marked as read.")
+    nxt = request.POST.get("next", "")
+    if nxt and url_has_allowed_host_and_scheme(nxt, allowed_hosts={request.get_host()}):
+        return redirect(nxt)
     return redirect("core:notifications")
 
 

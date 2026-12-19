@@ -8,6 +8,19 @@
   </div>
 </div>
 {% include "partials/_cards.html" %}
+<div class="card mb-3" data-aos="fade-up">
+  <div class="card-head"><h2><i class="bi bi-person-lines-fill"></i> Interview coordination</h2>
+    <div class="d-flex gap-2"><a class="btn btn-sm btn-primary" href="{% url 'hr:interview_new' %}"><i class="bi bi-plus-circle"></i> Add candidate</a><a class="btn btn-sm btn-outline-secondary" href="{% url 'hr:interviews' %}">View all</a></div></div>
+  <div class="card-body-e2e">
+    <div class="d-flex flex-wrap gap-2 mb-3">
+      {% for c in interview_chips %}<a class="btn btn-sm btn-outline-{% if c.code == 'SELECTED' %}success{% elif c.code == 'REJECTED' %}danger{% elif c.code == 'ON_HOLD' %}warning{% elif c.code == 'SCHEDULED' %}primary{% else %}secondary{% endif %}" href="{% url 'hr:interviews' %}?status={{ c.code }}">{{ c.label }} <span class="badge bg-light text-dark">{{ c.n }}</span></a>{% endfor %}
+    </div>
+    {% if interviews_next %}<div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th>Upcoming interview</th><th>Position</th><th>When</th><th>Interviewer</th></tr></thead><tbody>
+      {% for i in interviews_next %}<tr><td><a href="{% url 'hr:interview_edit' i.pk %}">{{ i.name }}</a><div class="small text-muted">{{ i.phone }}</div></td><td>{{ i.position }}</td>
+        <td>{{ i.interview_at|date:"d M, h:i A" }}{% if i.is_today %} <span class="badge bg-warning text-dark">Today</span>{% endif %}<div class="small text-muted">{{ i.get_mode_display }}</div></td><td>{{ i.interviewer|default:"-" }}</td></tr>{% endfor %}
+    </tbody></table></div>{% else %}<div class="text-muted">No interview is scheduled. Add a candidate and set the date to schedule one.</div>{% endif %}
+  </div>
+</div>
 <div class="row g-3">
   <div class="col-xl-8" data-aos="fade-up"><div class="card table-card">
     <div class="card-head"><h2>Today's board</h2></div>

@@ -82,4 +82,6 @@ def hr_context(request):
         {"label": "Overdue tasks", "value": overdue, "icon": "exclamation-triangle", "tone": "danger", "hint": "across all employees"},
     ]
     pending = Request.objects.filter(status=Request.PENDING).select_related("user").prefetch_related("steps")[:8]
-    return {"template": "hr/dashboard_hr.html", "cards": cards, "board": board, "pending": pending, "today": t, "can_pay": request.user.role in R.PAYROLL_VIEWERS}
+    from . import views_interviews
+
+    return {"template": "hr/dashboard_hr.html", "interview_chips": views_interviews.counts(), "interviews_next": list(views_interviews.upcoming()), "cards": cards, "board": board, "pending": pending, "today": t, "can_pay": request.user.role in R.PAYROLL_VIEWERS}

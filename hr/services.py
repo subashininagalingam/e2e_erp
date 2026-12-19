@@ -9,7 +9,7 @@ from decimal import Decimal
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
-from core.utils import today
+from core.utils import fmt_hm, today
 from .models import Attendance, AttendanceSession, HRSettings, Holiday, LunchAlert, OnDutyRequest, Presence, Request
 
 
@@ -279,24 +279,27 @@ def check_out(user, geo=None):
 
 
 @transaction.atomic
-def geo_ping(user, geo, strikes=1):
-    """Position report from an open page. Checks the person out automatically once they are clearly outside the office radius.
+def geo_ping(user, geo, strikes=1, mobile=True):
+    """Position report from an open page. Checks the person out automatically only when they are CLEARLY outside the office radius.
 
-    Returns "OUT" when that happened, otherwise "IN" / "IGNORED" (no rule, lunch, on duty, work from home, no session, or a reading that is too rough to trust).
-    `strikes` is how many readings in a row the page has seen outside the radius; two are needed so a single GPS jump never ends someone's day.
+    Returns "OUT" when that happened, otherwise "IN" / "OUTSIDE" / "IGNORED". Ignored: no rule, lunch, on duty, work from home, no session, a desktop / laptop
+    (its location is a Wi-Fi / IP guess, often hundreds of metres off), or a reading that is not precise enough to be trusted (worse than the allowed radius).
+    Three readings in a row (about three minutes) must all be outside by more than their own error margin, so a GPS jump never ends someone's day.
     """
     sess = open_session(user)
     cfg = HRSettings.load()
-    if not sess or sess.kind != AttendanceSession.WORK or not fence_active(cfg) or sess.attendance.on_duty or effective_work_mode(user, sess.attendance.date) == "WFH":
+    if not mobile or not sess or sess.kind != AttendanceSession.WORK or not fence_active(cfg) or sess.attendance.on_duty or effective_work_mode(user, sess.attendance.date) == "WFH":
         return "IGNORED"
     if not geo or geo.get("lat") is None:
         return "IGNORED"
     acc = geo.get("accuracy")
-    if acc is not None and acc > cfg.max_gps_accuracy_m:
+    if acc is None or acc > min(cfg.max_gps_accuracy_m, cfg.geofence_meters):
         return "IGNORED"
     dist = office_distance(cfg, geo)
-    if dist <= cfg.geofence_meters or strikes < 2:
-        return "IN" if dist <= cfg.geofence_meters else "OUTSIDE"
+    if dist - acc <= cfg.geofence_meters:  # inside, or too close to the edge to be sure
+        return "IN"
+    if strikes < 3:
+        return "OUTSIDE"
     sess.out_lat, sess.out_lng, sess.out_distance_m, sess.out_in_office, sess.auto_closed = geo["lat"], geo["lng"], dist, False, True
     sess.save(update_fields=["out_lat", "out_lng", "out_distance_m", "out_in_office", "auto_closed"])
     _switch(user, AttendanceSession.WORK)
@@ -558,6 +561,8 @@ def set_presence(user, status, note=""):
         raise AttendanceError("Unknown status.")
     p = get_presence(user)
     note = (note or "").strip()[:100]
+    if p.status != status and note == (p.note or ""):
+        note = ""  # status changed but the old note was re-posted unchanged: the note belongs to the old status
     if p.status == status and (p.note or "") == note:  # nothing changed: do not "update" the same status again
         raise AttendanceError(f"Your status is already {PRESENCE_LABELS[status]}. Choose a different status (or change the note) to update it.")
     p.status, p.note, p.updated_at = status, note, timezone.now()
@@ -680,7 +685,7 @@ def availability_map(users, now=None):
         elif u.pk in meeting_ids:
             code = "IN_MEETING"
         elif checked_in and live.kind == AttendanceSession.LUNCH:
-            code, note = "AWAY", note or "On lunch"
+            code, note = "AWAY", ""
         elif p and p.status in (Presence.BUSY, Presence.DND, Presence.IN_MEETING, Presence.AWAY) and checked_in:
             code = {"BUSY": "BUSY", "DND": "DND", "IN_MEETING": "IN_MEETING", "AWAY": "AWAY"}[p.status]
         elif checked_in and (a.on_duty or u.pk in od_ids):
@@ -689,9 +694,30 @@ def availability_map(users, now=None):
             code = "WFH"
         elif checked_in:
             idle = bool(p and p.status == Presence.ACTIVE and p.last_seen and (now - p.last_seen) > timedelta(minutes=IDLE_MINUTES))
-            code, note = ("AWAY", note or "Away (idle)") if idle else ("AVAILABLE", note)
+            code, note = ("AWAY", "") if idle else ("AVAILABLE", note)
         else:
             code = "OFFLINE"
+        if code in ("ON_LEAVE", "OFFLINE"):
+            note = ""  # a note belongs to a status the person set while working; never show it for leave / offline
         wfh = checked_in and (a.work_mode == "WFH" or u.work_mode == "WFH" or u.pk in wfh_ids)  # working from home today (shown next to ANY status)
         out[u.pk] = {"code": code, "label": AVAILABILITY_LABELS[code], "note": note, "since": a.first_in if a else None, "attendance": a, "wfh": bool(wfh)}
     return out
+
+
+def notify_overdue_tasks_on_checkin(user):
+    """At check-in: tell the person (and whoever they report to) about open tasks that are already past their deadline. Once per day each."""
+    from django.urls import reverse
+
+    from core.notifications import notify
+    from taskboard.models import Task
+
+    tasks = list(Task.objects.filter(assigned_to=user).filter(Task.overdue_q()).order_by("due_date", "due_time")[:50])
+    if not tasks:
+        return 0
+    n = len(tasks)
+    names = ", ".join(t.title for t in tasks[:3]) + (f" and {n - 3} more" if n > 3 else "")
+    sent = notify(user, f"You have {n} overdue task{'s' if n != 1 else ''}", f"Please update or finish: {names}.", url=reverse("taskboard:mine"), kind="TASK", once_per_day=True)
+    boss = user.reports_to
+    if boss and boss.is_active and boss.pk != user.pk:
+        sent += notify(boss, f"{user} checked in with {n} overdue task{'s' if n != 1 else ''}", f"Overdue: {names}.", url=reverse("taskboard:team_person", args=[user.pk]), kind="TASK", once_per_day=True)
+    return sent

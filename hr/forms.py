@@ -7,9 +7,9 @@ from django.db.models import Sum
 from accounts.models import User
 from core import roles as R
 from core.forms import BootstrapFormMixin
-from core.utils import month_bounds, today
+from core.utils import fmt_hm, month_bounds, span_hours, today
 from . import services
-from .models import Attendance, HRSettings, Holiday, OnDutyRequest, Request, SalaryStructure
+from .models import Attendance, HRSettings, Holiday, InterviewCandidate, OnDutyRequest, Request, SalaryStructure
 
 DATE = lambda: forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")  # noqa: E731
 TIME = lambda: forms.TimeInput(attrs={"type": "time"}, format="%H:%M")  # noqa: E731
@@ -111,7 +111,7 @@ class RequestForm(BootstrapFormMixin, forms.ModelForm):
                 if e <= s:
                     self.add_error("end_time", "Check-out must be after check-in.")
                     return d
-                self.hours = (Decimal((datetime.combine(start, e) - datetime.combine(start, s)).seconds) / Decimal(3600)).quantize(Decimal("0.01"))
+                self.hours = span_hours(s, e)
             if Request.objects.filter(user=self.user, kind=Request.REGULARIZE, from_date=start, status=Request.PENDING).exists():
                 self.add_error("from_date", "A correction for this day is already waiting for HR.")
             self.days = Decimal("0")
@@ -122,16 +122,16 @@ class RequestForm(BootstrapFormMixin, forms.ModelForm):
             if e <= s:
                 self.add_error("end_time", "End time must be after start time.")
                 return d
-            hours = (Decimal((datetime.combine(start, e) - datetime.combine(start, s)).seconds) / Decimal(3600)).quantize(Decimal("0.01"))
+            hours = span_hours(s, e)
             if hours > MAX_PERMISSION_HOURS:
-                self.add_error("end_time", f"A permission can be at most {MAX_PERMISSION_HOURS:g} hours. Apply for leave instead.")
+                self.add_error("end_time", f"A permission can be at most {fmt_hm(MAX_PERMISSION_HOURS)}. Apply for leave instead.")
             self.over_limit_note = ""
             limit = cfg.monthly_permission_hours
             if limit and self.kind == Request.PERMISSION:  # over the monthly limit: warn, still allow - the extra hours are loss of pay
                 used = self.permission_used(start)
                 if used + hours > limit:
                     extra = used + hours - limit
-                    self.over_limit_note = (f"Company rule: {limit:g} h of permission per month. You have used/requested {used:g} h this month, so {extra:g} h of this request "
+                    self.over_limit_note = (f"Company rule: {fmt_hm(limit)} of permission per month. You have used/requested {fmt_hm(used)} this month, so {fmt_hm(extra)} of this request "
                                             f"is above the limit and will be treated as loss of pay.")
             self.hours, self.days = hours, Decimal("0")
         if self.kind in (Request.COMP_LEAVE, Request.COMP_PERMISSION) and d.get("compensate_on") and d["compensate_on"] == start:
@@ -149,8 +149,8 @@ class RequestForm(BootstrapFormMixin, forms.ModelForm):
         if self.kind != Request.PERMISSION or not limit:
             return ""
         used = self.permission_used(today())
-        return (f"Company rule: {limit:g} h of permission per month. You have used/requested {used:g} h this month. "
-                f"You can apply for more, but hours above {limit:g} h are loss of pay.")
+        return (f"Company rule: {fmt_hm(limit)} of permission per month. You have used/requested {fmt_hm(used)} this month. "
+                f"You can apply for more, but time above {fmt_hm(limit)} is loss of pay.")
 
     def lop_warning(self):
         """Box shown inside the permission form once the month's free permission hours are used up (or the date picked falls in such a month)."""
@@ -159,7 +159,7 @@ class RequestForm(BootstrapFormMixin, forms.ModelForm):
             return ""
         used = self.permission_used(today())
         if used >= limit:
-            return (f"This will be considered as Loss of Pay (LOP). You have already used {used:g} h of the {limit:g} h monthly permission, "
+            return (f"This will be considered as Loss of Pay (LOP). You have already used {fmt_hm(used)} of the {fmt_hm(limit)} monthly permission, "
                     f"so the hours you apply for now will be deducted from your salary.")
         return ""
 
@@ -425,3 +425,31 @@ class ProductivityReplyForm(BootstrapFormMixin, forms.Form):
         if not m:
             raise forms.ValidationError("Write a reply first.")
         return m
+
+
+class InterviewCandidateForm(BootstrapFormMixin, forms.ModelForm):
+    class Meta:
+        model = InterviewCandidate
+        fields = ["name", "phone", "email", "position", "status", "interview_at", "mode", "meeting_link", "interviewer", "feedback"]
+        widgets = {"interview_at": forms.DateTimeInput(attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M"), "feedback": forms.Textarea(attrs={"rows": 3})}
+        help_texts = {"status": "Scheduled needs an interview date and time."}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["interview_at"].input_formats = ["%Y-%m-%dT%H:%M", "%Y-%m-%d %H:%M"]
+        self.fields["interviewer"].queryset = User.objects.filter(is_active=True, role__in=R.STAFF).order_by("first_name", "username")
+        self.fields["interviewer"].empty_label = "- not assigned -"
+
+    def clean_phone(self):
+        phone = "".join(ch for ch in self.cleaned_data["phone"] if ch.isdigit() or ch == "+")
+        if len("".join(c for c in phone if c.isdigit())) < 10:
+            raise forms.ValidationError("Enter a valid mobile number (at least 10 digits).")
+        return phone
+
+    def clean(self):
+        d = super().clean()
+        if d.get("status") == InterviewCandidate.SCHEDULED and not d.get("interview_at"):
+            self.add_error("interview_at", "Choose the interview date and time for a scheduled interview.")
+        if d.get("mode") == InterviewCandidate.ONLINE and not d.get("meeting_link") and d.get("status") == InterviewCandidate.SCHEDULED:
+            self.add_error("meeting_link", "Add the meeting link for an online interview.")
+        return d

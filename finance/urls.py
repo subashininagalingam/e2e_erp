@@ -17,6 +17,7 @@ urlpatterns = [
     path("expenses/categories/new/", views.category_form, name="category_create"),
     path("expenses/categories/<int:pk>/", views.category_form, name="category_edit"),
     path("expenses/<int:pk>/", views.expense_detail, name="expense_detail"),
+    path("expenses/<int:pk>/edit/", views.expense_edit, name="expense_edit"),
     path("expenses/<int:pk>/action/", views.expense_action, name="expense_action"),
     path("refunds/", views.refund_list, name="refund_list"),
     path("refunds/new/<int:admission_pk>/", views.refund_create, name="refund_create"),

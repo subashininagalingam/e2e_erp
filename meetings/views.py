@@ -135,7 +135,9 @@ def cancel(request, pk):
 def respond(request, pk):
     m = _meeting_or_404(request, pk)
     try:
-        svc.respond(m, request.user, MeetingParticipant.ACCEPTED if request.POST.get("response") == "accept" else MeetingParticipant.DECLINED)
+        accepted = request.POST.get("response") == "accept"
+        svc.respond(m, request.user, MeetingParticipant.ACCEPTED if accepted else MeetingParticipant.DECLINED)
+        messages.success(request, "You accepted this meeting." if accepted else "You declined this meeting.")
     except svc.MeetingError as e:
         messages.error(request, str(e))
     return redirect("meetings:detail", pk=pk)

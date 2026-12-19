@@ -37,7 +37,7 @@ def payment_queue(request):
     items = []
     for p in qs:
         dup = Payment.objects.filter(reference=p.reference).exclude(pk=p.pk).exclude(status="REJECTED").exists() if p.reference else False
-        items.append({"p": p, "dup": dup, "blocked": p.admission.status != Admission.APPROVED, "own": p.reported_by_id == request.user.id})
+        items.append({"p": p, "dup": dup, "blocked": p.admission.status != Admission.APPROVED, "own": p.reported_by_id == request.user.id and request.user.role != R.FOUNDER})
     return render(request, "finance/payment_queue.html", {"title": "Payment Verification", "items": items})
 
 
@@ -210,6 +210,31 @@ def expense_create(request):
     return form_page(request, form, title="Add expense", submit="Submit expense", multipart=True, breadcrumbs=[("Expenses", "/finance/expenses/")], cancel_url="/finance/expenses/")
 
 
+def _can_edit_expense(user, e):
+    if e.payment_status != Expense.UNPAID or e.status == Expense.REJECTED:
+        return False
+    return user.role == R.FOUNDER or (e.submitted_by_id == user.id and e.status == Expense.SUBMITTED)
+
+
+@role_required(*EXP_VIEW)
+def expense_edit(request, pk):
+    e = get_object_or_404(Expense, pk=pk)
+    if not _can_edit_expense(request.user, e):
+        raise PermissionDenied
+    before = {"amount": str(e.amount), "category": str(e.category), "date": str(e.expense_date), "description": e.description}
+    form = ExpenseForm(request.POST or None, request.FILES or None, instance=e)
+    if request.method == "POST" and form.is_valid():
+        exp = form.save(commit=False)
+        f = form.cleaned_data.get("receipt_file")
+        if f:
+            exp.receipt = save_document(f, UploadedDocument.EXPENSE_RECEIPT, request.user)
+        exp.save()
+        log_audit("EXPENSE_EDITED", request=request, obj=exp, previous=before, new={"amount": str(exp.amount), "category": str(exp.category), "date": str(exp.expense_date), "description": exp.description})
+        messages.success(request, f"Expense {exp.expense_id} updated.")
+        return redirect("finance:expense_detail", pk=exp.pk)
+    return form_page(request, form, title=f"Edit expense {e.expense_id}", submit="Save changes", multipart=True, breadcrumbs=[("Expenses", "/finance/expenses/")], cancel_url=f"/finance/expenses/{e.pk}/")
+
+
 def _can_decide(user, e, org):
     if e.submitted_by_id == user.id:
         return False
@@ -224,7 +249,7 @@ def expense_detail(request, pk):
     if request.user.role == R.BDE_HEAD and e.submitted_by_id != request.user.id:
         raise PermissionDenied
     org = OrganizationSettings.load()
-    ctx = {"e": e, "title": e.expense_id, "history": ApprovalRecord.objects.filter(object_type="expense", object_id=e.pk), "can_decide": _can_decide(request.user, e, org),
+    ctx = {"e": e, "title": e.expense_id, "history": ApprovalRecord.objects.filter(object_type="expense", object_id=e.pk), "can_decide": _can_decide(request.user, e, org), "can_edit": _can_edit_expense(request.user, e),
            "can_pay": request.user.role in (R.FOUNDER, R.FINANCE) and e.status == Expense.APPROVED and e.payment_status == Expense.UNPAID
            and (e.submitted_by_id != request.user.id or request.user.role == R.FOUNDER)}
     return render(request, "finance/expense_detail.html", ctx)

@@ -23,7 +23,7 @@
   {% for r in rows %}<tr><td class="ts-person"><strong>{{ r.user }}</strong><div class="small text-muted">{{ r.user.get_role_display }}{% if r.user.reports_to %} · reports to {{ r.user.reports_to }}{% endif %}</div>
     <div class="small">{% if r.user.email %}<i class="bi bi-envelope text-muted"></i> <a href="mailto:{{ r.user.email }}" class="text-decoration-none">{{ r.user.email }}</a>{% endif %}</div>
     <div class="small">{% if r.user.phone %}<i class="bi bi-telephone text-muted"></i> <a href="tel:{{ r.user.phone }}" class="text-decoration-none">{{ r.user.phone }}</a>{% endif %}</div></td>
-    <td><span class="text-nowrap"><span class="pres-dot pres-{{ r.code }}"></span> {{ r.label }}{% if r.wfh and r.code != "WFH" %} <span class="badge pres-wfh-tag">WFH</span>{% endif %}</span></td><td class="small">{{ r.note|default:"-" }}{% if r.duty_note %}<div class="text-muted">{{ r.duty_note }}</div>{% endif %}</td>
+    <td><span class="text-nowrap"><span class="pres-dot pres-{{ r.code }}"></span> {{ r.label }}{% if r.wfh and r.code != "WFH" %} <span class="badge pres-wfh-tag">WFH</span>{% endif %}</span></td><td class="small">{{ r.note }}{% if r.duty_note %}<div class="text-muted">{{ r.duty_note }}</div>{% endif %}</td>
     <td class="small">{% if r.since %}{{ r.since|time:"h:i A" }}{% else %}-{% endif %}</td></tr>{% endfor %}
 </tbody></table></div>{% else %}<div class="empty-state"><i class="bi bi-people"></i>No one matches.</div>{% endif %}</div>
 {% endblock %}

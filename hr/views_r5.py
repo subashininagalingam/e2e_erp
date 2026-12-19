@@ -134,22 +134,43 @@ def lunch_status_api(request):
 
 @staff_only
 def lunch_history(request):
-    """Lunch usage per day for the signed-in user (HR, Manager and Founder may pick anybody)."""
-    target = request.user
-    who = request.GET.get("user")
-    if who and who.isdigit() and request.user.role in R.HR_VIEWERS:
-        target = get_object_or_404(User, pk=who, role__in=R.STAFF)
+    """Lunch usage per day. Default: the signed-in user. Leads can pick a team member (or the whole team); Founder / Manager / HR can pick anybody."""
+    me = request.user
+    if me.role in R.HR_VIEWERS:
+        people = list(User.objects.filter(is_active=True, role__in=R.STAFF).exclude(pk=me.pk).order_by("first_name", "username"))
+    else:
+        people = list(User.objects.filter(is_active=True, role__in=R.STAFF, pk__in=scope.subordinate_ids(me)).exclude(pk=me.pk).order_by("first_name", "username"))
+    allowed = {str(u.pk): u for u in people}
+    who = (request.GET.get("user") or "").strip()
+    multi = False
+    if who == "all" and people:
+        multi, target, qs_users = True, None, [me.pk] + [u.pk for u in people]
+    elif who in allowed:
+        target = allowed[who]
+        qs_users = [target.pk]
+    else:
+        who, target, qs_users = "", me, [me.pk]
     cfg = HRSettings.load()
-    qs = Attendance.objects.filter(user=target, lunch_seconds__gt=0).order_by("-date")
-    alerts = {(a.date, a.kind) for a in LunchAlert.objects.filter(user=target)}
-    st = services.lunch_status(request.user) if target == request.user else None
+    qs = Attendance.objects.filter(user_id__in=qs_users, lunch_seconds__gt=0).select_related("user").order_by("-date", "user__first_name")
+    alerts = {(a.user_id, a.date, a.kind) for a in LunchAlert.objects.filter(user_id__in=qs_users)}
+    st = services.lunch_status(me) if target == me else None
 
     def row(a):
         over = max(a.lunch_seconds // 60 - cfg.lunch_minutes, 0)
-        return [cell(f"{a.date:%d %b %Y}"), cell(f"{a.lunch_seconds // 60} min" + (" (auto-deducted)" if a.lunch_auto else "")), cell(f"{max(cfg.lunch_minutes - a.lunch_seconds // 60, 0)} min"),
-                cell(f"{over} min over" if over and not a.lunch_auto else "Within allowance", badge="REJECTED" if over and not a.lunch_auto else "APPROVED"),
-                cell("Warned" if (a.date, LunchAlert.WARN) in alerts else "-")]
-    return render_table(request, title="Lunch break history" + ("" if target == request.user else f" - {target}"), columns=["Date", "Lunch used", "Remaining", "Result", "45-min alert"], qs=qs, row=row,
+        cells = [cell(f"{a.date:%d %b %Y}")]
+        if multi:
+            cells.append(cell(str(a.user)))
+        cells += [cell(f"{a.lunch_seconds // 60} min" + (" (auto-deducted)" if a.lunch_auto else "")), cell(f"{max(cfg.lunch_minutes - a.lunch_seconds // 60, 0)} min"),
+                  cell(f"{over} min over" if over and not a.lunch_auto else "Within allowance", badge="REJECTED" if over and not a.lunch_auto else "APPROVED"),
+                  cell("Warned" if (a.user_id, a.date, LunchAlert.WARN) in alerts else "-")]
+        return cells
+    filter_form = None
+    if people:
+        choices = [("", "My own history"), ("all", "Everyone I can see")] + [(str(u.pk), f"{u}") for u in people]
+        filter_form = FilterForm.build(request.GET, {"user": forms.ChoiceField(choices=choices, required=False, label="Show history of")})
+    columns = ["Date"] + (["Person"] if multi else []) + ["Lunch used", "Remaining", "Result", "45-min alert"]
+    title = "Lunch break history" + (" - everyone" if multi else "" if target == me else f" - {target}")
+    return render_table(request, title=title, columns=columns, qs=qs, row=row, filter_form=filter_form,
                         subtitle=f"Allowance: {cfg.lunch_minutes} minutes per working day. A reminder appears at {cfg.lunch_warn_minutes} minutes.", empty="No lunch break recorded yet.", extra={"lunch_now": st})
 
 
