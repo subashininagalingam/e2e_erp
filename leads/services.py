@@ -310,7 +310,7 @@ def visible_leads(user):
         return qs
     if user.role == R.BDE_HEAD:
         return qs.filter(Q(team_lead=user) | Q(owner=user) | Q(owner__reports_to=user))
-    if user.role == R.MARKETING_LEAD:  # the marketing head follows every campaign-sourced lead
+    if user.role in (R.MARKETING_LEAD, R.TEAM_LEAD):  # the marketing head / team lead follows every campaign-sourced lead
         return qs.filter(Q(campaign__isnull=False) | Q(created_by=user) | Q(owner=user))
     if user.role in (R.DME, R.MKT_INTERN):  # marketing staff see only the leads they logged themselves
         return qs.filter(Q(created_by=user) | Q(owner=user))

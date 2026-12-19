@@ -76,7 +76,7 @@ NAV = [
     ("Marketing", "Campaigns", "marketing:campaign_list", "bullseye", R.MARKETING_VIEWERS),
     ("Marketing", "Marketing Tasks", "marketing:tasks", "list-task", R.MARKETING_VIEWERS),
     ("Marketing", "Lead Generation", "marketing:leads", "funnel", R.MARKETING_VIEWERS),
-    ("Marketing", "Upload Leads Sheet", "marketing:leads_import", "upload", R.MARKETING_ROLES),
+    ("Marketing", "Upload Leads Sheet", "marketing:leads_import", "upload", R.LEADGEN_ROLES),
     ("Marketing", "Daily Reports", "marketing:daily_reports", "journal-check", R.MARKETING_VIEWERS),
     ("Marketing", "Intern Performance", "marketing:interns", "mortarboard", R.MARKETING_EVALUATORS + (R.MKT_INTERN,)),
     ("Marketing", "Asset Library", "marketing:library", "folder2-open", R.MARKETING_VIEWERS),

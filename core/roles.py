@@ -72,7 +72,7 @@ TRAINER_ROLES = (TRAINER_LEAD, TRAINER)
 LEAD_MANAGERS = (FOUNDER, MANAGER)  # upload sheets, assign to a BDE Lead or directly to anyone
 SALES_REPORTERS = (FOUNDER, MANAGER, BDE_HEAD, BDE)  # the sales side files a daily report
 SALES_REPORT_VIEWERS = (FOUNDER, MANAGER, HR, BDE_HEAD, BDE)  # Founder / Manager / HR see everyone, a BDE Lead sees the team, a BDE sees their own
-LEAD_ROLES = (FOUNDER, MANAGER, BDE_HEAD, BDE, INTERN, EMPLOYEE, MARKETING_LEAD, DME, MKT_INTERN)  # marketing roles may log campaign leads (they only see their own)
+LEAD_ROLES = (FOUNDER, MANAGER, BDE_HEAD, BDE, INTERN, EMPLOYEE, MARKETING_LEAD, TEAM_LEAD, DME, MKT_INTERN)  # marketing roles may log campaign leads (they only see their own)
 # Roles a Manager may create (a Manager can never create Founder/Manager accounts).
 MANAGER_CAN_CREATE = tuple(code for code, _ in CHOICES if code not in (FOUNDER, MANAGER))
 # Roles that may open Users and create accounts. The Founder's accounts are active at once; Manager / HR accounts wait for the Founder's approval.
@@ -89,6 +89,7 @@ COURSE_VIEWERS = (FOUNDER, MANAGER, FINANCE, BDE_HEAD, HR)
 
 # ---- Marketing module ----------------------------------------------------------------------------------------------------------------------
 MARKETING_ROLES = (MARKETING_LEAD, DME, MKT_INTERN)
+LEADGEN_ROLES = MARKETING_ROLES + (TEAM_LEAD,)  # everyone who works the Marketing > Lead Generation page: log leads, upload sheets, follow campaign leads
 MARKETING_VIEWERS = (FOUNDER, MANAGER, MARKETING_LEAD, TEAM_LEAD, DME, MKT_INTERN)  # may open the Marketing section (data is scoped per role)
 MARKETING_CREATORS = (MARKETING_LEAD, TEAM_LEAD, DME, MKT_INTERN)  # may author content (Manager/Founder only approve)
 MARKETING_PUBLISHERS = (FOUNDER, MANAGER, MARKETING_LEAD, TEAM_LEAD, DME)  # may schedule / record publishing of FULLY APPROVED content; interns never

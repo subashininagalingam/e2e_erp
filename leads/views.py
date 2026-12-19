@@ -22,7 +22,7 @@ from .models import Lead, LeadActivity, LeadBatch, SalesDailyReport
 
 lead_roles = role_required(*R.LEAD_ROLES)
 managers = role_required(*R.LEAD_MANAGERS)
-uploaders = role_required(*R.LEAD_MANAGERS, *R.MARKETING_ROLES)  # sheet upload: Founder / Manager and the marketing team
+uploaders = role_required(*R.LEAD_MANAGERS, *R.LEADGEN_ROLES)  # sheet upload: Founder / Manager and the marketing team
 BADGE = {Lead.NEW: "SUBMITTED", Lead.CONTACTED: "SUBMITTED", Lead.QUALIFIED: "ACTIVE", Lead.DEMO: "ACTIVE", Lead.PROPOSAL: "ACTIVE", Lead.NEGOTIATION: "ACTIVE", Lead.WON: "APPROVED", Lead.LOST: "REJECTED"}
 
 
@@ -230,7 +230,7 @@ def followups(request):
 # ================================================================== sheet import
 def _mk(request, mk):
     """Marketing staff always use the Marketing > Lead Generation flavour of the upload; Founder / Manager use whichever page they came from."""
-    return mk or request.user.role in R.MARKETING_ROLES
+    return mk or request.user.role in R.LEADGEN_ROLES
 
 
 @uploaders
@@ -278,7 +278,7 @@ def import_confirm(request, mk=False):
         if target and not services.assignable_targets(request.user).filter(pk=target.pk).exists():
             raise services.LeadError("You cannot assign leads to that person.")
         src, campaign = "EXCEL", None
-        if request.user.role in R.MARKETING_ROLES or (mk and st.get("source")):
+        if request.user.role in R.LEADGEN_ROLES or (mk and st.get("source")):
             src = st.get("source") if st.get("source") in Lead.MARKETING_SOURCES else "CAMPAIGN"
             from marketing.models import Campaign
             campaign = Campaign.objects.filter(pk=st.get("campaign")).first() if st.get("campaign") else None
@@ -292,7 +292,7 @@ def import_confirm(request, mk=False):
         f.close()
         services.drop_stash(st["path"])
     messages.success(request, f"Imported {batch.imported} lead(s); {batch.duplicates} duplicate(s) and {batch.invalid} invalid row(s) skipped.")
-    if request.user.role in R.MARKETING_ROLES and batch.imported:  # tell the sales heads there are fresh leads waiting in the pool
+    if request.user.role in R.LEADGEN_ROLES and batch.imported:  # tell the sales heads there are fresh leads waiting in the pool
         from core.notifications import notify
         for u in User.objects.filter(is_active=True, role__in=R.LEAD_MANAGERS):
             notify(u, f"{batch.imported} new marketing lead(s)", f"{request.user} uploaded sheet '{batch.name}' ({dict(Lead.LINES).get(batch.line, batch.line)}). They are in the unassigned pool.", url=f"/leads/list/?batch={batch.pk}", kind="LEAD")

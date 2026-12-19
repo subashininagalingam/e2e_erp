@@ -121,7 +121,7 @@ class ImportForm(BootstrapFormMixin, forms.Form):
 
     def __init__(self, *args, actor, **kwargs):
         super().__init__(*args, **kwargs)
-        self.marketing = actor.role in R.MARKETING_ROLES
+        self.marketing = actor.role in R.LEADGEN_ROLES
         self.fields["assign_to"].queryset = services.assignable_targets(actor)
         if self.marketing:  # marketing hands the sheet over to the sales pool; the Founder / Manager distribute it
             del self.fields["assign_to"]
